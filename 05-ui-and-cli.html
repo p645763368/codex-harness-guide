@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="codex-doc-edition" content="2026-11-27-classroom"><title>第 5 课 · 怎样看进度和确认 · Codex 课堂版</title><link rel="stylesheet" href="assets/style.css"></head><body class="classroom"><a class="skip" href="#content">跳到正文</a><aside><a class="brand" href="index.html">CODEX<br><b>从零读懂运行过程</b></a><p class="eyebrow">七课 · 同一个日常任务</p><nav><a  href="00-overview.html"><span>0</span>先看懂整个过程</a><a  href="01-agent-loop.html"><span>1</span>谁安排下一步</a><a  href="02-tools-and-sandbox.html"><span>2</span>谁移动文件</a><a  href="03-mcp-and-extensions.html"><span>3</span>怎样连接网盘</a><a  href="04-context-and-memory.html"><span>4</span>怎样记住进展</a><a aria-current="page" href="05-ui-and-cli.html"><span>5</span>怎样看进度和确认</a><a  href="06-headless-and-ide-server.html"><span>6</span>其他软件怎样接入</a></nav><p><a href="glossary.html">遇到生词，查这里 ↗</a></p><div class="toc"><strong>这一课怎么读</strong><a href="#section-1">1. 用户最先看到的是界面</a><a href="#section-2">2. 一条要求怎样来回走？</a><a href="#section-3">3. 为什么文字会一段一段出现？</a><a href="#section-4">4. 源码里怎样安排刷新？</a><a href="#section-5">5. 方案确认和权限审批各怎样处理？</a><a href="#section-6">6. 审批面板在代码里是什么？</a><a href="#section-7">7. 轮到你判断</a><a href="#section-8">选读｜终端怎样绘制</a></div><p class="version">课堂版 · 2026-11-27<br>源码快照 · 3dbc6f8657</p></aside><main id="content"><div class="toolbar"><span>第 5 课 / 共 7 课</span><a href="05-ui-and-cli.md">Markdown</a><button onclick="window.print()">打印</button></div><p class="case-version"><strong>课堂版</strong> · 贯穿任务：整理下载文件夹</p><article><h1>第 5 课｜你怎样看进度和作出决定？</h1>
+<blockquote>
+<p>本课从屏幕上的变化往后看：输入去了哪里，文字从哪里来，确认又怎样送回去。</p>
+</blockquote>
+<h2 id="section-1">1. 用户最先看到的是界面</h2>
+<p>你输入整理要求，看到四个文件的分类方案，再回复“确认”。</p>
+<p>在终端中，这个聊天界面叫 <strong>TUI</strong>，中文是“终端文字界面”。它显示输入框、消息、工具进度和需要处理的选项。</p>
+<p>TUI 把你的输入提交给后台，也把后台事件转成可阅读的画面。</p>
+<h2 id="section-2">2. 一条要求怎样来回走？</h2>
+<figure class="diagram"><div class="mermaid">sequenceDiagram
+  participant U as 你
+  participant I as 终端界面
+  participant H as 后台运行框架
+  U-&gt;&gt;I: 输入整理要求
+  I-&gt;&gt;H: 提交输入
+  H--&gt;&gt;I: 返回文件清单和方案
+  I--&gt;&gt;U: 显示方案
+  U-&gt;&gt;I: 确认
+  I-&gt;&gt;H: 提交确认消息
+  H--&gt;&gt;I: 返回移动进度与最终结果
+  I--&gt;&gt;U: 显示完成情况
+</div><p class="diagram-tools"><a href="assets/diagrams/05-ui-and-cli-1.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p><strong>事件</strong>就是程序发出的运行通知，例如“工具开始”“收到一段文字”“回合结束”。界面根据这些通知更新显示。</p>
+<h2 id="section-3">3. 为什么文字会一段一段出现？</h2>
+<p>模型服务持续返回文字片段，后台把这些变化交给界面。界面再安排排版和刷新。</p>
+<p>例如分类方案用表格显示，新的一行可能让某列变宽。程序会暂时保留仍在变化的末尾内容，稳定后再放进历史画面。</p>
+<p>因此有两个节奏：资料到达的节奏，以及屏幕更新的节奏。</p>
+<h2 id="section-4">4. 源码里怎样安排刷新？</h2>
+<p>先认识 <code>FrameRequester</code>：它是一个结构体，作用是申请界面刷新。</p>
+<p>它有一个 <code>schedule_frame</code> 方法，源码如下：</p>
+<pre><code class="language-rust">pub fn schedule_frame(&amp;self) {                       // 定义申请刷新的方法，操作当前对象
+    let _ = self.frame_schedule_tx.send(Instant::now()); // 把“现在需要刷新”发给调度器
+}
+</code></pre>
+<p>frame_schedule_tx 是发送请求的字段，Instant::now() 取得当前时刻。调度器收到请求后，再组织绘制。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/tui/frame_requester.rs">源码位置</a></p>
+<p>与文字显示有关的另一个结构体是 <code>StreamController</code>。它接收文字增量，并管理哪些内容已经稳定、哪些还在变化。</p>
+<h2 id="section-5">5. 方案确认和权限审批各怎样处理？</h2>
+<p>本例里，用户主动要求“先确认方案”。模型可以在普通聊天中展示方案，你回复后继续工作。</p>
+<p>某次工具操作还可能按系统策略需要权限审批。此时后台发送一个带编号的审批请求，界面展示动作、位置和可选决定。</p>
+<p>你作出选择后，回复要回到原请求。<strong>请求编号</strong>帮助程序确认：这个决定对应的是哪次操作。</p>
+<h2 id="section-6">6. 审批面板在代码里是什么？</h2>
+<p><code>ApprovalOverlay</code> 是结构体，负责审批选项的显示和选择处理。</p>
+<p><code>PendingAppServerRequests</code> 也是结构体，保存等待回复的请求及对应连接信息。</p>
+<p>它们配合完成这个过程：</p>
+<p><strong>保存待回答请求 → 显示选项 → 收集用户选择 → 回复原请求 → 后台继续处理。</strong></p>
+<p>权限是否允许执行，还由后台策略和执行环境共同决定。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/bottom_pane/approval_overlay.rs">界面实现</a> · <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/app/app_server_requests.rs">请求保存</a></p>
+<h2 id="section-7">7. 轮到你判断</h2>
+<p><strong>用户点击某次操作的“允许”后，界面应把决定交给谁？</strong></p>
+<details>
+<summary>看答案与理由</summary>
+
+<p>交给发起这次审批的原请求。程序依靠请求编号和原连接信息准确匹配，再由后台处理后续执行。</p>
+</details>
+
+<p>本课带走一句话：<strong>界面把用户要求送进去，把工作进度和问题带回来。</strong></p>
+<h2 id="section-8">选读｜终端怎样绘制</h2>
+<details>
+<summary>展开输入框、流式排版、画面差分和审批转换</summary>
+
+<p><a href="reference/05-ui-and-cli.html">源码参考：终端界面</a></p>
+<p>参考篇解释 TUI 如何连接后台、如何管理输入状态，以及画面缓冲与文字流怎样更新。</p>
+</details>
+
+<p>下一课：<a href="06-headless-and-ide-server.html">其他软件怎样使用这套能力？</a></p>
+</article><footer><a href="04-context-and-memory.html">← 上一课</a><a href="06-headless-and-ide-server.html">下一课 →</a></footer></main><script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:'17px',primaryColor:'#e7f4ef',primaryTextColor:'#163b36',primaryBorderColor:'#38917a',lineColor:'#5c716c',secondaryColor:'#edf1fa',tertiaryColor:'#fff4dd'},flowchart:{htmlLabels:false,useMaxWidth:true},sequence:{useMaxWidth:true,wrap:true}});window.diagramReady=mermaid.run({querySelector:'.mermaid'}).then(()=>document.body.dataset.diagrams='ready').catch(e=>{document.body.dataset.diagrams='error';console.error(e)});</script><script src="assets/glossary-data.js"></script><script src="assets/term-help.js"></script></body></html>

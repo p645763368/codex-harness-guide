@@ -1,0 +1,176 @@
+{
+  "commit": "3dbc6f86570ec10aaf1df2b1011912d47274622b",
+  "checks": [
+    {
+      "name": "00-overview",
+      "characters": 2903,
+      "sourceLinks": 0,
+      "diagrams": 1,
+      "termButtons": 0,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "render": {
+        "status": "ready",
+        "svg": 1,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    },
+    {
+      "name": "01-agent-loop",
+      "characters": 2854,
+      "sourceLinks": 3,
+      "diagrams": 2,
+      "termButtons": 2,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "methodDialog": "passed",
+      "render": {
+        "status": "ready",
+        "svg": 2,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    },
+    {
+      "name": "02-tools-and-sandbox",
+      "characters": 2545,
+      "sourceLinks": 2,
+      "diagrams": 1,
+      "termButtons": 4,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "render": {
+        "status": "ready",
+        "svg": 1,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    },
+    {
+      "name": "03-mcp-and-extensions",
+      "characters": 2382,
+      "sourceLinks": 2,
+      "diagrams": 1,
+      "termButtons": 2,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "render": {
+        "status": "ready",
+        "svg": 1,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    },
+    {
+      "name": "04-context-and-memory",
+      "characters": 2331,
+      "sourceLinks": 2,
+      "diagrams": 1,
+      "termButtons": 4,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "render": {
+        "status": "ready",
+        "svg": 1,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    },
+    {
+      "name": "05-ui-and-cli",
+      "characters": 2179,
+      "sourceLinks": 3,
+      "diagrams": 1,
+      "termButtons": 4,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "render": {
+        "status": "ready",
+        "svg": 1,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    },
+    {
+      "name": "06-headless-and-ide-server",
+      "characters": 2808,
+      "sourceLinks": 3,
+      "diagrams": 1,
+      "termButtons": 4,
+      "classroom": "2026-11-27-classroom",
+      "exercises": 1,
+      "render": {
+        "status": "ready",
+        "svg": 1,
+        "nav": 7,
+        "overflow": false
+      },
+      "mobile": {
+        "overflow": false
+      }
+    }
+  ],
+  "errors": [],
+  "referencePages": [
+    {
+      "name": "00-overview",
+      "status": "ready",
+      "diagrams": 4
+    },
+    {
+      "name": "01-agent-loop",
+      "status": "ready",
+      "diagrams": 1
+    },
+    {
+      "name": "02-tools-and-sandbox",
+      "status": "ready",
+      "diagrams": 1
+    },
+    {
+      "name": "03-mcp-and-extensions",
+      "status": "ready",
+      "diagrams": 2
+    },
+    {
+      "name": "04-context-and-memory",
+      "status": "ready",
+      "diagrams": 1
+    },
+    {
+      "name": "05-ui-and-cli",
+      "status": "ready",
+      "diagrams": 1
+    },
+    {
+      "name": "06-headless-and-ide-server",
+      "status": "ready",
+      "diagrams": 2
+    }
+  ],
+  "glossarySearch": {
+    "matches": 1,
+    "text": [
+      "\nstart_or_steer_turn\n方法\nCodexThread 提供的接收输入操作：空闲时启动回合，忙碌时追加指令。\n"
+    ]
+  }
+}

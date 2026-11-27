@@ -1,0 +1,16 @@
+{
+  "name": "codex-harness-guide",
+  "version": "1.0.0",
+  "private": true,
+  "description": "面向初学者的 Codex Harness 课堂式源码导读",
+  "scripts": {
+    "build": "node build.cjs",
+    "check": "node scripts/check.cjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "marked": "17.0.5"
+  }
+}

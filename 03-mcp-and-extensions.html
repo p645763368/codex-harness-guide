@@ -1,0 +1,81 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="codex-doc-edition" content="2026-11-27-classroom"><title>第 3 课 · 怎样连接网盘 · Codex 课堂版</title><link rel="stylesheet" href="assets/style.css"></head><body class="classroom"><a class="skip" href="#content">跳到正文</a><aside><a class="brand" href="index.html">CODEX<br><b>从零读懂运行过程</b></a><p class="eyebrow">七课 · 同一个日常任务</p><nav><a  href="00-overview.html"><span>0</span>先看懂整个过程</a><a  href="01-agent-loop.html"><span>1</span>谁安排下一步</a><a  href="02-tools-and-sandbox.html"><span>2</span>谁移动文件</a><a aria-current="page" href="03-mcp-and-extensions.html"><span>3</span>怎样连接网盘</a><a  href="04-context-and-memory.html"><span>4</span>怎样记住进展</a><a  href="05-ui-and-cli.html"><span>5</span>怎样看进度和确认</a><a  href="06-headless-and-ide-server.html"><span>6</span>其他软件怎样接入</a></nav><p><a href="glossary.html">遇到生词，查这里 ↗</a></p><div class="toc"><strong>这一课怎么读</strong><a href="#section-1">1. 我们只换文件所在的位置</a><a href="#section-2">2. 连接服务后，先问它能做什么</a><a href="#section-3">3. MCP 在这里做什么？</a><a href="#section-4">4. 三件事分别确认</a><a href="#section-5">5. 看一个保存工具目录的结构体</a><a href="#section-6">6. 为什么要把目录和连接放在一起？</a><a href="#section-7">7. 顺便认识 Skill</a><a href="#section-8">8. 轮到你判断</a><a href="#section-9">选读｜进一步了解扩展</a></div><p class="version">课堂版 · 2026-11-27<br>源码快照 · 3dbc6f8657</p></aside><main id="content"><div class="toolbar"><span>第 3 课 / 共 7 课</span><a href="03-mcp-and-extensions.md">Markdown</a><button onclick="window.print()">打印</button></div><p class="case-version"><strong>课堂版</strong> · 贯穿任务：整理下载文件夹</p><article><h1>第 3 课｜文件放在网盘时，怎样接上工具？</h1>
+<blockquote>
+<p>本课理解一件事：框架怎样取得外部能力，并把操作结果接回同一个任务。</p>
+</blockquote>
+<h2 id="section-1">1. 我们只换文件所在的位置</h2>
+<p>还是那四个文件，还是相同分类方案。现在假设它们位于网盘的“下载”目录。</p>
+<p>用户已经连接一个网盘服务，它提供查看文件、创建目录和移动文件的能力。本节用这个教学设定说明接入机制；具体可用工具由实际服务决定。</p>
+<p>这次动作由网盘服务处理，结果再返回 Codex。</p>
+<h2 id="section-2">2. 连接服务后，先问它能做什么</h2>
+<p>你第一次使用一个设备，通常要先了解有哪些按钮。框架接入外部服务时，也要取得能力说明。</p>
+<p>工具说明需要回答：</p>
+<ul>
+<li>这个工具叫什么？</li>
+<li>它负责什么操作？</li>
+<li>调用时需要哪些信息？</li>
+<li>执行后会返回什么？</li>
+</ul>
+<p>例如，移动工具可能需要文件编号和目标目录编号。编号帮助服务准确找到对应文件。</p>
+<h2 id="section-3">3. MCP 在这里做什么？</h2>
+<p><strong>MCP 是一套连接外部服务、发现能力和调用工具的通信约定。</strong></p>
+<p>它让服务按约定说明工具，让客户端按约定发送调用。网盘内部怎样保存和移动文件，由网盘服务实现。</p>
+<p>工作过程可以这样看：</p>
+<figure class="diagram"><div class="mermaid">sequenceDiagram
+  participant C as Codex
+  participant S as 网盘服务
+  C-&gt;&gt;S: 建立连接，查询有哪些工具
+  S--&gt;&gt;C: 返回工具名称与参数说明
+  C-&gt;&gt;S: 查询下载目录
+  S--&gt;&gt;C: 返回四个文件的信息
+  Note over C,S: Codex 展示方案，用户确认
+  C-&gt;&gt;S: 发送获准的移动调用
+  S--&gt;&gt;C: 返回操作结果
+  C-&gt;&gt;S: 再次查询实际位置
+  S--&gt;&gt;C: 返回当前文件清单
+</div><p class="diagram-tools"><a href="assets/diagrams/03-mcp-and-extensions-1.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p>从主循环的角度看，它仍然在“取得资料、安排操作、接收结果”。工具接入层处理与外部服务通信的细节。</p>
+<h2 id="section-4">4. 三件事分别确认</h2>
+<p><strong>第一，连接到了谁。</strong> 账户和连接身份决定使用哪个服务及其资源。</p>
+<p><strong>第二，当前有哪些工具。</strong> 服务公布的目录经过框架配置和可见性处理，成为本次请求可用的能力。</p>
+<p><strong>第三，这次调用是否获准。</strong> 用户确认、工具策略和服务权限共同约束具体动作。</p>
+<p>例如目录里有“移动文件”工具，执行某次移动时还要核对文件、目标位置和有效权限。</p>
+<h2 id="section-5">5. 看一个保存工具目录的结构体</h2>
+<p>源码中的 <code>McpBinding</code> 是结构体，保存一版工具目录和它对应的连接信息。</p>
+<p>下面是它提供的一个方法：</p>
+<pre><code class="language-rust">pub fn tools(&amp;self) -&gt; &amp;[ToolInfo] { // tools 是方法；读取当前对象，返回一组工具信息
+    &amp;self.tools                    // 取出这个对象保存的工具目录字段
+}
+</code></pre>
+<p>这一小段里有两个 tools：</p>
+<ul>
+<li>括号前的 tools 是<strong>方法名</strong>，表示“读取目录”这个操作。</li>
+<li>self.tools 中的 tools 是<strong>字段名</strong>，表示对象里保存目录的位置。</li>
+</ul>
+<p>&amp;self 表示访问当前对象，箭头后说明返回的数据类型。ToolInfo 表示一项工具的信息。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/codex-mcp/src/binding.rs#L90">源码位置</a></p>
+<h2 id="section-6">6. 为什么要把目录和连接放在一起？</h2>
+<p>假设你看完工具说明后，服务配置发生了变化。已经提出的调用仍需要与它当时使用的工具说明、连接身份对应。</p>
+<p><code>PreparedMcpCall</code> 是结构体，用于保存准备好的调用及其相关信息。调用层还会核对适用的上下文与连接，再交给外部服务处理。</p>
+<p>这样，目录更新和正在进行的调用能够按各自的版本管理。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/mcp_tool_call.rs#L159">调用处理</a></p>
+<h2 id="section-7">7. 顺便认识 Skill</h2>
+<p><strong>Skill 是一份任务操作说明。</strong> 例如它可以告诉模型：整理文件时，先列清单、处理同名冲突、取得确认，再检查最终位置。</p>
+<p>MCP 提供调用外部能力的通信方式；Skill 提供做事步骤。两者可以配合完成同一项任务。</p>
+<p>其他扩展形式放在选读资料中。先把这两项分工记清楚，就足以理解本课的主线。</p>
+<h2 id="section-8">8. 轮到你判断</h2>
+<p><strong>网盘移动工具返回“账户权限不足”，接下来应依据什么继续？</strong></p>
+<details>
+<summary>看答案与理由</summary>
+
+<p>依据服务返回的权限信息、当前连接和用户授权范围处理。框架将结果交回后续流程，可能需要用户处理账户权限，或调整任务范围。</p>
+</details>
+
+<p>本课带走一句话：<strong>MCP 把外部工具接进来，实际结果仍回到同一个反馈过程。</strong></p>
+<h2 id="section-9">选读｜进一步了解扩展</h2>
+<details>
+<summary>展开连接生命周期、动态工具、Hooks 和 Code Mode</summary>
+
+<p><a href="reference/03-mcp-and-extensions.html">源码参考：MCP 与扩展</a></p>
+<p>参考篇还介绍工具刷新、协议模式、运行扩展与代理协调。阅读时继续分辨：这一部分提供能力、保存说明，还是处理调用？</p>
+</details>
+
+<p>下一课：<a href="04-context-and-memory.html">做到一半时，程序怎样记住进展？</a></p>
+</article><footer><a href="02-tools-and-sandbox.html">← 上一课</a><a href="04-context-and-memory.html">下一课 →</a></footer></main><script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:'17px',primaryColor:'#e7f4ef',primaryTextColor:'#163b36',primaryBorderColor:'#38917a',lineColor:'#5c716c',secondaryColor:'#edf1fa',tertiaryColor:'#fff4dd'},flowchart:{htmlLabels:false,useMaxWidth:true},sequence:{useMaxWidth:true,wrap:true}});window.diagramReady=mermaid.run({querySelector:'.mermaid'}).then(()=>document.body.dataset.diagrams='ready').catch(e=>{document.body.dataset.diagrams='error';console.error(e)});</script><script src="assets/glossary-data.js"></script><script src="assets/term-help.js"></script></body></html>

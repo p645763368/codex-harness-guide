@@ -1,0 +1,62 @@
+{
+  "edition": "课堂版",
+  "method": "主课文逐步解释；选读参考保留核心源码分析。",
+  "chapters": [
+    {
+      "chapter": "00-overview.md",
+      "evidence": [],
+      "reference": "reference/00-overview.md"
+    },
+    {
+      "chapter": "01-agent-loop.md",
+      "evidence": [
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/codex_thread.rs#L611",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/session/turn.rs#L215",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/session/turn.rs#L703"
+      ],
+      "reference": "reference/01-agent-loop.md"
+    },
+    {
+      "chapter": "02-tools-and-sandbox.md",
+      "evidence": [
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/tools/orchestrator.rs#L125",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/tools/handlers/apply_patch.rs#L584"
+      ],
+      "reference": "reference/02-tools-and-sandbox.md"
+    },
+    {
+      "chapter": "03-mcp-and-extensions.md",
+      "evidence": [
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/codex-mcp/src/binding.rs#L90",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/mcp_tool_call.rs#L159"
+      ],
+      "reference": "reference/03-mcp-and-extensions.md"
+    },
+    {
+      "chapter": "04-context-and-memory.md",
+      "evidence": [
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/rollout/src/recorder.rs#L1104",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/agents_md.rs"
+      ],
+      "reference": "reference/04-context-and-memory.md"
+    },
+    {
+      "chapter": "05-ui-and-cli.md",
+      "evidence": [
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/tui/frame_requester.rs",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/bottom_pane/approval_overlay.rs",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/app/app_server_requests.rs"
+      ],
+      "reference": "reference/05-ui-and-cli.md"
+    },
+    {
+      "chapter": "06-headless-and-ide-server.md",
+      "evidence": [
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/sdk/python/src/openai_codex/client.py#L242",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/sdk/typescript/src/exec.ts",
+        "https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/app-server/src/message_processor.rs#L996"
+      ],
+      "reference": "reference/06-headless-and-ide-server.md"
+    }
+  ]
+}

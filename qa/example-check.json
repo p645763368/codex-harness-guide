@@ -1,0 +1,50 @@
+{
+  "scope": "教学分类方案和清单的独立数据检查",
+  "userInstruction": "先展示分类方案，用户确认后再移动；安装包留在原位",
+  "initial": [
+    {
+      "name": "旅行照片.jpg",
+      "id": "photo"
+    },
+    {
+      "name": "电子发票.pdf",
+      "id": "document"
+    },
+    {
+      "name": "喜欢的歌.mp3",
+      "id": "music"
+    },
+    {
+      "name": "软件安装包.exe",
+      "id": "installer"
+    }
+  ],
+  "plannedResult": [
+    {
+      "name": "旅行照片.jpg",
+      "id": "photo",
+      "path": "照片/旅行照片.jpg"
+    },
+    {
+      "name": "电子发票.pdf",
+      "id": "document",
+      "path": "文档/电子发票.pdf"
+    },
+    {
+      "name": "喜欢的歌.mp3",
+      "id": "music",
+      "path": "音乐/喜欢的歌.mp3"
+    },
+    {
+      "name": "软件安装包.exe",
+      "id": "installer",
+      "path": "软件安装包.exe"
+    }
+  ],
+  "checks": [
+    "四个原文件标识齐全",
+    "三个文件进入预定分类",
+    "安装包留在原位"
+  ],
+  "runtimeVerification": "实际文件内容与位置应由任务执行时读回核对"
+}

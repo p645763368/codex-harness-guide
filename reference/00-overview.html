@@ -1,0 +1,648 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../"><title>选读源码参考 · 先看懂整个过程</title><link rel="stylesheet" href="assets/style.css"></head><body><main style="margin:0 auto;max-width:1200px"><p><a href="00-overview.html">← 回到第 0 课</a></p><p class="case-version">选读资料：详细实现、边界条件与源码位置</p><article><h1>00 · 总纲：用 Agent Harness 理解 Codex</h1>
+<blockquote>
+<p><strong>Harness 是组织智能体工作的运行框架：接收目标，准备资料，调用模型，执行获准动作，收集结果，再决定继续或收尾。</strong> 本章先讲设计思路，后面的六章再追踪实现。</p>
+</blockquote>
+<h2 id="section-1">总纲一：先建立一个整体概念</h2>
+<p><strong>Agent Harness（智能体运行框架）是一个架构概念，指围绕模型组织执行的系统。</strong> 它由会话管理、模型通信、工具调度、上下文整理、权限控制和事件处理等组件配合实现。代码中的结构体、方法和函数各自承担其中一部分工作。</p>
+<p>OpenAI 对 Codex harness 的说明也采用这一含义：围绕模型组织上下文、工具、会话和执行过程，并通过 app-server 等接口向应用提供能力。<a href="https://developers.openai.com/blog/codex-as-a-platform">官方说明</a></p>
+<p>全书可以按三层来读：</p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>先问什么</th>
+<th>本系列的位置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>工作目标</td>
+<td>用户希望得到什么结果，怎样判断完成？</td>
+<td>总纲中的任务例子与完成条件</td>
+</tr>
+<tr>
+<td>Harness 运行机制</td>
+<td>怎样组织模型、工具、资料和权限，使工作持续推进？</td>
+<td>01—04：主循环、工具与沙箱、扩展、上下文</td>
+</tr>
+<tr>
+<td>使用与集成</td>
+<td>人或其他程序怎样提交任务、看进度、作决定？</td>
+<td>05—06：终端交互、exec、SDK 与 app-server</td>
+</tr>
+</tbody></table>
+<p>本系列采用“<strong>Harness 的运行机制＋使用入口</strong>”作为统一视角。01—04 重点讲运行中的职责，05—06 重点讲这些能力如何交给用户和应用使用。权限、会话和事件贯穿多个章节。</p>
+<h2 id="section-2">总纲二：从完整任务提出设计问题</h2>
+<p>以“整理下载文件夹，先确认方案再移动”为例，开始工作前先明确五件事：</p>
+<ul>
+<li><strong>结果：</strong> 照片、文档和音乐放进对应子文件夹，安装包保留原位。</li>
+<li><strong>材料：</strong> 当前文件清单、文件类型、已有目录和用户确认的分类方案。</li>
+<li><strong>动作范围：</strong> 在用户指定的文件夹内创建分类目录、移动获准文件，保留文件内容。</li>
+<li><strong>完成依据：</strong> 四个原文件都能找到，三个文件分类正确，一个安装包留在原位。</li>
+<li><strong>中途处理：</strong> 缺少资料时继续读取，需要用户决定时询问，达到预算或停止条件时交回当前结果。</li>
+</ul>
+<p>完成依据随任务变化。写程序可以使用测试，整理资料可以核对来源与条目，操作外部软件可以读回实际状态。Harness 提供组织这些检查的流程，检查内容由任务要求、模型选择和工具实现共同确定。</p>
+<p>从方法论看，首要问题是：<strong>怎样让目标、行动和检查结果在同一工作过程中保持对应。</strong> 围绕这条主线，再安排模型、工具、资料和界面。</p>
+<h2 id="section-3">贯穿六章的教学任务</h2>
+<p><strong>用户要求：“整理这个下载文件夹。照片、文档、音乐分别放好，安装包留在原位。先给我看方案，确认后再移动。”</strong></p>
+<table>
+<thead>
+<tr>
+<th>原文件</th>
+<th>分类方案</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>旅行照片.jpg</td>
+<td>放入“照片”子文件夹</td>
+</tr>
+<tr>
+<td>电子发票.pdf</td>
+<td>放入“文档”子文件夹</td>
+</tr>
+<tr>
+<td>喜欢的歌.mp3</td>
+<td>放入“音乐”子文件夹</td>
+</tr>
+<tr>
+<td>软件安装包.exe</td>
+<td>保留在原位置</td>
+</tr>
+</tbody></table>
+<p>工作过程是：<strong>查看文件 → 提出方案 → 接收用户确认 → 创建目录并移动 → 再次检查 → 汇报结果</strong>。</p>
+<p>完成时核对三件事：</p>
+<ul>
+<li>四个原文件都能找到。</li>
+<li>三个获准移动的文件位于对应分类目录，安装包仍在原位。</li>
+<li>文件内容保持原样；若任务另行生成整理说明，将它作为新增文件单独记录。</li>
+</ul>
+<p>主线使用本地文件夹。03 章介绍同一任务在网盘目录中的可选执行路径，以说明 MCP 怎样接入外部能力。文件、目录和过程是教学场景，源码名称与调用机制来自固定提交。本次修订只更新文档。</p>
+<p>六章分别观察这项工作的不同职责。实际运行从用户或程序入口开始，模型、工具、资料管理和交互流程反复配合完成任务。</p>
+<h2 id="section-4">总纲三：用反馈闭环串起工作</h2>
+<p>“反馈闭环”的意思是：<strong>做完一步，读回实际结果，再决定下一步。</strong> 新结果会改变接下来的安排。</p>
+<figure class="diagram"><div class="mermaid">flowchart TD
+  A[&quot;明确目标与完成条件&lt;br/&gt;用户和宿主应用&quot;] --&gt; B[&quot;整理当前已知资料&lt;br/&gt;上下文管理&quot;]
+  B --&gt; C[&quot;根据资料提出下一步&lt;br/&gt;模型生成&quot;]
+  C --&gt; D{&quot;下一步是什么？&quot;}
+  D --&gt;|需要操作| E[&quot;核对权限与执行条件&lt;br/&gt;策略、审批、沙箱&quot;]
+  E --&gt; F[&quot;执行获准动作&lt;br/&gt;工具与执行环境&quot;]
+  F --&gt; G[&quot;读取结果并记录变化&lt;br/&gt;工具输出与会话历史&quot;]
+  G --&gt; H[&quot;按任务要求检查结果&lt;br/&gt;测试、对照或状态读回&quot;]
+  H --&gt; I{&quot;是否还需继续？&quot;}
+  I --&gt;|继续| B
+  I --&gt;|完成| J[&quot;交付结果与检查依据&quot;]
+  D --&gt;|需要用户决定| K[&quot;展示问题并接收回答&quot;]
+  K --&gt; B
+  D --&gt;|可以结束| J
+</div><p class="diagram-tools"><a href="assets/diagrams/reference-00-overview-1.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p>这是本章整理的工作方法图。实际程序根据输入和返回结果推进：有时直接回答，有时读取多份资料，有时连续使用工具。测试和状态检查通常也通过工具完成。模型提出下一步，框架组织执行并维护状态。</p>
+<p>阅读源码时，可以持续追踪五项内容：</p>
+<ol>
+<li><strong>输入：</strong> 这一步收到什么资料？</li>
+<li><strong>状态：</strong> 程序记住了哪些已经发生的事？</li>
+<li><strong>动作：</strong> 准备调用哪个工具或服务？</li>
+<li><strong>反馈：</strong> 实际返回了什么？</li>
+<li><strong>结束条件：</strong> 什么情况下继续、等待、取消或结束？</li>
+</ol>
+<p>这五个问题同样适用于读函数、看流程图和排查故障。</p>
+<h2 id="section-5">总纲四：六章怎样围绕 Harness 分工</h2>
+<table>
+<thead>
+<tr>
+<th>章节</th>
+<th>要解决的问题</th>
+<th>对整体的贡献</th>
+<th>阅读线索</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="01-agent-loop.html">01 · 主循环：根据结果推进任务</a></td>
+<td>下一步怎样决定，什么时候继续或停止？</td>
+<td>推进工作过程</td>
+<td>输入、模型输出、工具结果、继续条件</td>
+</tr>
+<tr>
+<td><a href="02-tools-and-sandbox.html">02 · 工具与权限：把动作落实到环境</a></td>
+<td>动作怎样执行，允许影响哪些资源？</td>
+<td>落实受控操作</td>
+<td>参数、执行器、审批、沙箱、实际变化</td>
+</tr>
+<tr>
+<td><a href="03-mcp-and-extensions.html">03 · 扩展接入：取得业务规则与外部能力</a></td>
+<td>怎样接入新能力，并管理其使用？</td>
+<td>扩充可用能力</td>
+<td>发现、登记、连接、调用、刷新</td>
+</tr>
+<tr>
+<td><a href="04-context-and-memory.html">04 · 上下文与记忆：保持任务连贯</a></td>
+<td>每一步需要哪些资料，长任务怎样保持连贯？</td>
+<td>组织资料、保存过程</td>
+<td>历史、容量、压缩、规则、恢复</td>
+</tr>
+<tr>
+<td><a href="05-ui-and-cli.html">05 · 终端交互：让用户参与任务</a></td>
+<td>用户怎样看进度、作决定？</td>
+<td>与人配合</td>
+<td>输入、事件、显示、审批请求与回复</td>
+</tr>
+<tr>
+<td><a href="06-headless-and-ide-server.html">06 · 程序入口：让脚本和 IDE 使用 Harness</a></td>
+<td>其他程序怎样使用同一套能力？</td>
+<td>与程序配合</td>
+<td>exec 输出、SDK、协议和连接</td>
+</tr>
+</tbody></table>
+<p>可以用一句话记住六章的关系：</p>
+<p><strong>01 安排工作，02 执行动作，03 接入能力，04 整理资料，05 与人配合，06 与程序配合。</strong></p>
+<h3>分层图：模型、Harness、环境和入口</h3>
+<figure class="diagram"><div class="mermaid">flowchart TD
+  U[&quot;用户或业务应用&lt;br/&gt;提供目标、资料和授权&quot;] --&gt; ENTRY[&quot;使用与集成层&lt;br/&gt;05：终端交互&lt;br/&gt;06：exec、SDK、app-server&quot;]
+  subgraph H[&quot;Harness 运行机制&quot;]
+    LOOP[&quot;01 主循环&lt;br/&gt;推进任务、判断继续条件&quot;]
+    CTX[&quot;04 上下文与记忆&lt;br/&gt;准备材料、保存和恢复&quot;]
+    TOOL[&quot;02 工具与权限协调&lt;br/&gt;检查授权、组织执行&quot;]
+    EXT[&quot;03 扩展接入&lt;br/&gt;管理外部能力&quot;]
+    CTX --&gt; LOOP
+    LOOP --&gt; TOOL
+    EXT --&gt; TOOL
+    TOOL --&gt; CTX
+  end
+  ENTRY --&gt; LOOP
+  LOOP --&gt; MODEL[&quot;模型服务&lt;br/&gt;生成内容或动作&quot;]
+  MODEL --&gt; LOOP
+  TOOL --&gt; ENV[&quot;执行环境与外部服务&lt;br/&gt;运行命令、修改文件、处理业务&quot;]
+  ENV --&gt; TOOL
+  LOOP --&gt; STATUS[&quot;进度、结果与待处理问题&quot;]
+  STATUS --&gt; ENTRY
+</div><p class="diagram-tools"><a href="assets/diagrams/reference-00-overview-2.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p>这张图按职责分层。app-server 既承接客户端协议，也装配会话运行能力；沙箱既涉及框架中的策略协调，也依赖执行环境中的系统机制。具体文件的调用关系见后文。</p>
+<p><strong>模型</strong>提供基于材料的生成能力；<strong>Harness</strong>组织持续执行；<strong>执行环境和服务</strong>承载实际动作；<strong>入口与界面</strong>连接用户或业务程序。它们共同组成可使用的智能体系统。</p>
+<h2 id="section-6">总纲五：用四项原则检查设计</h2>
+<h3>1. 用实际反馈推进工作</h3>
+<p>每次动作后保存工具返回和关键状态，后续决定以这些结果为依据。移动后读回目录、核对文件位置，都是这条原则的具体应用。</p>
+<h3>2. 把状态保存成可继续使用的资料</h3>
+<p>明确哪些资料属于整个对话，哪些属于当前回合，哪些是本次请求的设置。保留顺序和身份，使中断恢复、中途追加和长历史整理都能找到对应材料。</p>
+<h3>3. 把权限落实到执行路径</h3>
+<p>执行前确定环境和许可范围，需要批准时取得决定，执行时由适用的沙箱或服务权限落实限制。结果可以关联到对应请求与授权范围。</p>
+<h3>4. 让人和宿主程序看得见、接得住</h3>
+<p>运行过程提供进度、结果、错误及待回答的问题。用户和应用通过明确接口追加输入、回复审批、请求中断或恢复。</p>
+<p>可以拿这四项检查一次任务：<strong>结果是否读回、状态是否保存、权限是否落实、进度与控制是否可用。</strong> 发现的缺口会指向相应章节。</p>
+<h2 id="section-7">总纲六：把方法论对应到源码</h2>
+<table>
+<thead>
+<tr>
+<th>工作职责</th>
+<th>对应名称</th>
+<th>代码类别</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>接收任务或追加要求</td>
+<td>CodexThread 的 start_or_steer_turn</td>
+<td>方法</td>
+</tr>
+<tr>
+<td>组织请求与反馈</td>
+<td>run_turn</td>
+<td>函数</td>
+</tr>
+<tr>
+<td>保存会话、回合和请求资料</td>
+<td>Session、TurnContext、StepContext</td>
+<td>结构体</td>
+</tr>
+<tr>
+<td>描述一次模型请求</td>
+<td>Prompt</td>
+<td>结构体</td>
+</tr>
+<tr>
+<td>登记并分发工具</td>
+<td>ToolRegistry、ToolRouter</td>
+<td>结构体</td>
+</tr>
+<tr>
+<td>协调审批与执行</td>
+<td>ToolOrchestrator 的 run</td>
+<td>方法</td>
+</tr>
+<tr>
+<td>整理当前资料</td>
+<td>ContextManager</td>
+<td>结构体</td>
+</tr>
+<tr>
+<td>接收应用请求</td>
+<td>MessageProcessor</td>
+<td>结构体</td>
+</tr>
+</tbody></table>
+<p>例如，想知道“工作到一半又补充一句话会怎样”，可以依次追踪：<strong>入口接收 → 输入提交方法 → 输入队列 → 主循环接收新输入 → 下一次请求采用新资料</strong>。这样每个名称都对应一个具体问题。</p>
+<p>接下来进入固定源码快照的实现地图。建议先读完本总纲，再按 01—06 逐章展开；定位文件时，可以回看下方源码导航。</p>
+<hr>
+<h2 id="section-8">源码导读 1. 用一个日常任务理解：整理下载文件夹</h2>
+<p>假设你说：“帮我整理这个下载文件夹，照片、文档、音乐各放一类。先给我看方案，确认后再移动。”框架把要求和工具说明交给模型，模型提出读取文件清单的操作。工具返回清单后，模型整理方案；用户确认后，工具执行移动；框架再读回文件位置并形成结果说明。</p>
+<p>这是一套<strong>围绕目标持续组织工作的系统</strong>：模型根据文件清单和要求提出安排；运行框架衔接请求、用户回答和工具结果；工具负责创建目录和移动文件；权限机制确定实际可操作的范围。</p>
+<p><strong>本系列介绍公开仓库中的 CLI/TUI、exec、app-server 和共享核心。</strong> TUI 是终端字符界面。cli/src/desktop_app/ 提供桌面应用的安装与打开逻辑。桌面窗口、侧边栏和前端状态管理需要结合桌面客户端源码另行研究；模型权重和服务端推理属于模型服务这一层。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/cli/src/app_cmd.rs#L15">桌面启动命令</a></p>
+<h3>阅读基准与范围</h3>
+<ul>
+<li>本地仓库：./codex（源码检出目录）。</li>
+<li>固定提交：3dbc6f86570ec10aaf1df2b1011912d47274622b；本次重新核对日期：2026-11-18。</li>
+<li>目录遍历用于确认文件分布；核心源码阅读沿七章涉及的入口、数据类型、调用、错误分支和存储链路展开。两类工作分别记录，具体阅读区段见核对记录。</li>
+<li>分析方法是静态源码阅读。运行验证范围见核对记录；文中的任务场景用于解释流程。</li>
+<li>“源码节选”仅增加注释及明确省略；改写语句的代码标为“教学简化代码/伪代码”。</li>
+<li>HTML 随附 Mermaid 与 SVG，支持离线读图；固定提交的在线源码链接需要网络。</li>
+</ul>
+<h3>先用日常话走一遍</h3>
+<p>你输入任务后，程序准备资料交给模型；模型提出下一步，工具执行并返回结果；程序再根据结果继续安排工作。下图把这条流程画出来。</p>
+<p>图中每个方框先写中文意思，再写代码名称和类别。<strong>函数或方法表示操作，结构体表示一组资料，枚举表示几种可能情况，变量表示运行时保存的值。</strong> 读流程时可以先看中文；对照源码时再看英文名称。完整解释见 <a href="glossary.html">术语速查</a>。</p>
+<h2 id="section-9">源码导读 2. 全景图：CLI/TUI、exec 与 app-server 的实现边界</h2>
+<figure class="diagram"><div class="mermaid">flowchart TD
+  U[&quot;输入任务：终端用户&quot;] --&gt; CLI[&quot;选择运行方式：dispatch_cli〔函数〕&quot;]
+  CLI --&gt; TUI[&quot;打开交互界面：codex_tui::run_main〔函数〕&quot;]
+  CLI --&gt; EX[&quot;运行非交互任务：codex_exec::run_main〔函数〕&quot;]
+  CLI --&gt; AS[&quot;启动服务入口：app-server&quot;]
+  TUI --&gt; API[&quot;TUI〔界面形式〕 连接入口：start_app_server〔函数〕&quot;]
+  API --&gt; MSG[&quot;处理客户端请求：MessageProcessor〔结构体〕&quot;]
+  AS --&gt; MSG
+  MSG --&gt; TP[&quot;启动或追加任务：turn_start〔方法〕 / start_or_steer_turn〔方法〕&quot;]
+  TP --&gt; CORE[&quot;管理会话：Session〔结构体〕 / TurnContext〔结构体〕 / StepContext〔结构体〕&quot;]
+  EX --&gt; EXECAPI[&quot;exec 本地入口：InProcessAppServerClient::start〔关联函数〕&quot;]
+  EXECAPI --&gt; MSG
+  EX -. &quot;配置远端时&quot; .-&gt; REMOTE[&quot;exec 远端入口：remote::run&quot;]
+  REMOTE --&gt; MSG
+  CORE --&gt; LOOP[&quot;重复思考与行动：run_turn〔函数〕&quot;]
+  LOOP --&gt; PREP[&quot;打包资料：build_prompt〔函数〕&quot;]
+  PREP --&gt; CLIENT[&quot;发出模型请求：build_responses_request〔方法〕&quot;]
+  CLIENT --&gt; MODEL[&quot;生成文字或工具调用：远端模型&quot;]
+  MODEL --&gt; OUTPUT[&quot;处理响应条目：handle_output_item_done〔函数〕&quot;]
+  OUTPUT --&gt;|本地执行的工具调用| ROUTER[&quot;识别并分发动作：ToolRouter〔结构体〕&quot;]
+  OUTPUT --&gt;|消息等非本地调用条目| EV
+  ROUTER --&gt; TOOL[&quot;接收具体动作：工具 handler〔代码职责〕 / MCP〔工具通信协议〕&quot;]
+  TOOL --&gt; GUARD[&quot;按执行路径检查授权与隔离：审批 / 沙箱&quot;]
+  GUARD --&gt; RUN[&quot;执行获准动作：runtime〔代码职责〕 / 外部服务&quot;]
+  RUN --&gt; RESULT[&quot;返回结果：工具输出&quot;]
+  RESULT --&gt; LOOP
+  LOOP --&gt; HIST[&quot;维护资料：上下文 / 历史存储&quot;]
+  LOOP --&gt; EV[&quot;推送文字与状态：事件流&quot;]
+  EV --&gt; TUI
+</div><p class="diagram-tools"><a href="assets/diagrams/reference-00-overview-3.svg" target="_blank">放大此图 ↗</a></p></figure>
+<h3>本章名称说明</h3>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>它是什么</th>
+<th>用日常话说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>CLI</code></td>
+<td>界面形式</td>
+<td>命令行入口：通过输入命令和参数选择运行方式。</td>
+</tr>
+<tr>
+<td><code>TUI</code></td>
+<td>界面形式</td>
+<td>终端文字界面：在终端中显示聊天、输入框和审批选项。</td>
+</tr>
+<tr>
+<td><code>SDK</code></td>
+<td>开发工具包</td>
+<td>供其他程序调用 Codex 能力的一组代码接口。</td>
+</tr>
+<tr>
+<td><code>API</code></td>
+<td>接口概念</td>
+<td>程序之间约定好的操作入口、参数和返回格式。</td>
+</tr>
+<tr>
+<td><code>函数</code></td>
+<td>编程概念</td>
+<td>一段有名字的操作步骤。调用函数，就是让程序执行这组步骤；括号里可以传入需要的数据。</td>
+</tr>
+<tr>
+<td><code>方法</code></td>
+<td>编程概念</td>
+<td>属于某个类型或对象的函数。例如某个对话对象可以提供“提交输入”的方法。</td>
+</tr>
+<tr>
+<td><code>结构体</code></td>
+<td>编程概念</td>
+<td>Rust 中把相关数据放在一起的类型定义，像一张规定好栏目名称的表。填写后得到具体对象。</td>
+</tr>
+<tr>
+<td><code>枚举</code></td>
+<td>编程概念</td>
+<td>给几种可能情况取统一的类型名，例如审批结果可分为通过、拒绝、取消。</td>
+</tr>
+<tr>
+<td><code>变量</code></td>
+<td>编程概念</td>
+<td>程序给某个值起的名字，便于后续读取或更新。</td>
+</tr>
+<tr>
+<td><code>字段</code></td>
+<td>编程概念</td>
+<td>结构体或其他数据对象中的一个栏目，例如请求里的模型名称。</td>
+</tr>
+<tr>
+<td><code>CodexThread</code></td>
+<td>结构体</td>
+<td>一个持续对话的对外操作入口，保存运行对象并提供提交、停止和恢复等方法。</td>
+</tr>
+<tr>
+<td><code>Session</code></td>
+<td>结构体</td>
+<td>一次会话的运行记录，保存当前任务、输入队列和所需服务。</td>
+</tr>
+<tr>
+<td><code>TurnContext</code></td>
+<td>结构体</td>
+<td>当前工作回合的资料表，包含回合编号、设置、授权与错误状态。</td>
+</tr>
+<tr>
+<td><code>StepContext</code></td>
+<td>结构体</td>
+<td>本次模型请求使用的资料表，固定模型设置、环境和工具目录。</td>
+</tr>
+<tr>
+<td><code>Prompt</code></td>
+<td>结构体</td>
+<td>发送模型请求前准备的一包数据，保存输入、工具说明和输出选项。</td>
+</tr>
+<tr>
+<td><code>MessageProcessor</code></td>
+<td>结构体</td>
+<td>接收客户端请求并交给相应处理流程的对象。</td>
+</tr>
+</tbody></table>
+<p>图中的连线表示主要数据流。具体函数调用关系见各章源码拆解。TUI 与 exec 分别建立服务连接，共用 app-server 能力；模型服务和 MCP 服务各自处理相应请求。托管工具由模型服务执行，本地工具由框架分发给执行器。02、03 章会展开这些路径。</p>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>本仓库中能直接核实什么</th>
+<th>本图如何表示</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>CLI / TUI</td>
+<td>命令分发与终端字符界面</td>
+<td>图中明确展示</td>
+</tr>
+<tr>
+<td>exec</td>
+<td>非交互入口及内嵌/远端服务客户端</td>
+<td>图中明确展示</td>
+</tr>
+<tr>
+<td>app-server / Core</td>
+<td>请求、通知、审批和共享 Agent 运行框架</td>
+<td>图中明确展示</td>
+</tr>
+<tr>
+<td>Codex 桌面端</td>
+<td>可核实安装、打开命令和相关集成入口</td>
+<td>本文描述这些入口；桌面前端内部结构需结合客户端源码研究</td>
+</tr>
+</tbody></table>
+<h2 id="section-10">源码导读 3. 一次完整对话：从“帮我修改”到“检查完成”</h2>
+<p>这里把用户的一次工作请求称为一个“回合”，但回合内部可能调用模型多次。</p>
+<ol>
+<li><strong>接收输入。</strong> <code>dispatch_cli()</code>（函数：读取命令行选项，选择终端、批处理或服务模式） 解析命令；默认进入交互 TUI。TUI 可以使用内嵌 app-server，也可以连接其他服务目标。app-server 的部署位置由目标配置决定。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/cli/src/main.rs#L1058">入口</a> · <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/tui/src/lib.rs#L311">内嵌服务</a></li>
+<li><strong>登记任务。</strong> app-server 把客户端输入转换为 <code>TurnInput</code>（枚举：提交给核心的输入分类，可以携带用户内容或其他输入条目），随后调用 <code>start_or_steer_turn()</code>（方法：CodexThread 提供的接收输入操作：空闲时启动回合，忙碌时追加指令）。已有活动任务时，新的输入可以作为当前回合的追加指令。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/app-server/src/request_processors/turn_processor.rs#L661">输入转换和提交</a></li>
+<li><strong>启动核心任务。</strong> Core 的输入处理选择启动普通任务，<code>RegularTask::run()</code>（方法：启动普通任务的执行过程） 再进入 <code>run_turns()</code>（关联函数：RegularTask 提供的回合执行入口，处理新输入和继续条件） 和 <code>run_turn()</code>（函数：组织一轮任务中的请求、工具结果和后续操作）。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/tasks/regular.rs#L53">任务入口</a></li>
+<li><strong>构造模型请求。</strong> 核心准备历史、指令和工具目录，构造 <code>Prompt</code>，再转成模型服务接受的请求。模型通过请求中的资料了解任务，通过工具结果了解文件和执行状态。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/client_common.rs#L22">Prompt 结构</a></li>
+<li><strong>提出并执行动作。</strong> 模型可能先要求读文件，再要求修改，再要求运行检查。每次工具执行的结果成为下一次请求的依据。</li>
+<li><strong>收尾并通知界面。</strong> 循环判断是否还有后续动作或待处理输入；完成、取消、预算耗尽和不可恢复错误都会影响退出。文字与状态通过事件返回界面，历史另行记录。</li>
+</ol>
+<h3>三种大小不同的“工作袋”</h3>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>白话解释</th>
+<th>真实数据结构及责任</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Thread / Session</td>
+<td>一个持续对话的运行状态</td>
+<td><code>CodexThread</code> 提供外部接口；内部 <code>Session</code> 管理活动回合、输入队列和服务</td>
+</tr>
+<tr>
+<td>Turn</td>
+<td>当前这次任务</td>
+<td><code>TurnContext</code> 保存回合标识、预算相关状态、取消及授权等信息</td>
+</tr>
+<tr>
+<td>Step / sampling request</td>
+<td>一次采样的设置和能力快照</td>
+<td><code>StepContext</code> 固定这次请求的模型设置、环境、MCP 绑定和工具目录</td>
+</tr>
+</tbody></table>
+<p><code>StepContext</code> 保存一次采样使用的模型设置、工具计划和 MCP 绑定，便于后续执行沿用同一版本。运行中的授权和控制状态由其他机制管理：<code>fs_accessor()</code> 结合所属回合的有效授权，取消令牌和准入状态随任务进展更新。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/session/step_context.rs#L28">StepContext 定义与访问器</a></p>
+<h2 id="section-11">源码导读 4. 核心目录导航：先找部门，再找办公室</h2>
+<p>仓库按职责组织代码：<code>codex-cli/</code> 包含分发入口，<code>sdk/</code> 提供编程集成，<code>docs/</code> 保存说明，<code>codex-rs/</code> 是本系列的阅读重点。Rust 工作区由多个 crate 组成，每个 crate 承担一组职责。初读时可以沿任务调用链逐个进入相关组件。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/Cargo.toml#L1">工作区成员清单</a></p>
+<table>
+<thead>
+<tr>
+<th><code>codex-rs/</code> 下的路径</th>
+<th>你要问什么问题时来这里</th>
+<th>后续章节</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cli/src/main.rs</code>、<code>exec/</code></td>
+<td>如何启动、如何在脚本里运行</td>
+<td>05、06</td>
+</tr>
+<tr>
+<td><code>tui/</code>、<code>app-server-client/</code></td>
+<td>终端如何收输入、显示进度、连接后端</td>
+<td>05</td>
+</tr>
+<tr>
+<td><code>app-server/</code>、<code>app-server-protocol/</code></td>
+<td>界面怎样发请求、接通知、回答审批</td>
+<td>05、06</td>
+</tr>
+<tr>
+<td><code>core/src/session/</code>、<code>core/src/tasks/</code></td>
+<td>任务什么时候开始、继续、停止</td>
+<td>01</td>
+</tr>
+<tr>
+<td><code>core/src/client.rs</code>、<code>codex-api/</code>、<code>model-provider/</code></td>
+<td>请求如何打包、流式响应怎样接收</td>
+<td>01</td>
+</tr>
+<tr>
+<td><code>protocol/</code>、<code>tools/</code></td>
+<td>消息和工具的公共数据类型</td>
+<td>00、01、02</td>
+</tr>
+<tr>
+<td><code>core/src/tools/</code>、<code>exec-server/</code>、<code>apply-patch/</code></td>
+<td>命令和文件修改怎样真正执行</td>
+<td>02</td>
+</tr>
+<tr>
+<td><code>sandboxing/</code>、<code>linux-sandbox/</code>、<code>windows-sandbox-rs/</code>、<code>windows-sandbox-service/</code></td>
+<td>不同系统怎样执行限制</td>
+<td>02</td>
+</tr>
+<tr>
+<td><code>core/src/context_manager/</code>、<code>core/src/compact*</code></td>
+<td>模型工作资料太多时怎么办</td>
+<td>04</td>
+</tr>
+<tr>
+<td><code>history/</code>、<code>rollout/</code>、<code>thread-store/</code>、<code>state/</code></td>
+<td>历史内容怎样保存和查找</td>
+<td>04</td>
+</tr>
+<tr>
+<td><code>memories/</code>、<code>ext/memories/</code></td>
+<td>跨会话的经验资料如何读取、整理</td>
+<td>04</td>
+</tr>
+<tr>
+<td><code>codex-mcp/</code>、<code>rmcp-client/</code>、<code>core/src/mcp_tool_call.rs</code></td>
+<td>外部工具怎样接入</td>
+<td>03</td>
+</tr>
+<tr>
+<td><code>skills/</code>、<code>prompts/</code>、<code>core/src/agents_md*</code></td>
+<td>工作说明和项目规范从哪里进来</td>
+<td>04</td>
+</tr>
+<tr>
+<td><code>core/src/agent/</code>、<code>ext/</code>、<code>code-mode/</code></td>
+<td>多代理、扩展和代码式工具编排</td>
+<td>03（扩展接口与多代理）、06（集成）</td>
+</tr>
+</tbody></table>
+<p>本次扫描覆盖 <strong>10,459 个 Git 跟踪文件</strong>，包括源码、测试、快照、生成协议文件和构建资源。完整清单见 <a href="repository-tree.txt">repository-tree.txt</a>，目录计数见 <a href="repository-map.json">repository-map.json</a>。核心源码的具体阅读范围另见核对记录。</p>
+<p>二次核对递归扫描了磁盘目录树，共 <strong>1,093 个目录、10,459 个文件</strong>，与 Git 跟踪文件数一致。扫描保留符号链接条目，并排除 <code>.git</code> 内部元数据。完整条目见 <a href="repository-filesystem-tree.txt">磁盘目录树</a>，阅读范围与修订说明见 <a href="verification.html">源码核对记录</a>。</p>
+<p><code>sdk/typescript/</code> 在本快照中封装 exec JSONL；<code>sdk/python/</code> 连接 app-server stdio；<code>sdk/python-runtime/</code> 提供打包二进制路径等支持。06 章分别介绍这几条集成路径。</p>
+<h2 id="section-12">源码导读 5. 看第一段代码：一袋资料怎样变成请求</h2>
+<p>源码节选：<code>core/src/client_common.rs</code> 的 <code>Prompt</code>。以下保留与请求组织有关的结构体字段，省略输出格式等选项。</p>
+<pre><code class="language-rust">pub struct Prompt {                          // 定义“送给模型的一袋资料”长什么样
+    pub input: Vec&lt;ResponseItem&gt;,            // 按顺序放入对话、工具结果等条目
+    pub(crate) tools: Arc&lt;[ToolSpec]&gt;,        // 放入这次可以展示给模型的工具说明
+    pub(crate) parallel_tool_calls: bool,    // 标记是否允许模型提出并行工具调用
+    pub base_instructions: BaseInstructions,// 放入基础行为说明
+    // 省略：输出格式、缓存和其他请求选项
+}
+</code></pre>
+<p>读 Rust 时先认识四个记号：<code>Vec&lt;T&gt;</code>（容器类型：按顺序保存一组同类型数据） 是一列同类数据；<code>Option&lt;T&gt;</code>（枚举：表示一个值可能存在，用 Some 或 None 区分） 表示可选值；<code>Arc&lt;T&gt;</code>（共享指针类型：让程序中的多个位置共同使用同一份数据） 支持共享数据；<code>.await</code> 用于等待异步操作完成。这些语言机制共同支撑请求与执行的组织。</p>
+<p>请求构造的另一处源码节选如下，中间无关字段已省略：<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/client.rs#L1322">原位置</a>。</p>
+<pre><code class="language-rust">let request = ResponsesApiRequest {          // 创建要发给模型服务的请求对象
+    model: model_info.slug.clone(),          // 指定模型标识
+    input,                                  // 携带已整理的上下文条目
+    tools,                                  // 携带当前路径的工具定义
+    tool_choice: &quot;auto&quot;.to_string(),         // 让模型按需要选择工具
+    // 省略：并行设置、推理设置等字段
+    store: false,                           // 关闭该请求的 API 响应存储选项
+    stream: true,                           // 持续接收服务端生成的结果片段
+    // 省略：缓存、输出格式、元数据等字段
+};
+</code></pre>
+<p><code>store: false</code> 控制该 API 请求的响应存储选项。本地聊天历史由独立的持久化模块保存，服务端其他数据处理行为以对应服务规则为准。<code>use_responses_lite</code>（字段：模型信息中的开关，用于选择对应的请求组织方式） 与增量工具模式还会改变工具定义的位置，实际 JSON 由所选路线决定。</p>
+<h2 id="section-13">源码导读 6. 四组概念及其分工</h2>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>职责与关系</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>用户消息与模型请求</td>
+<td>一个回合可以多次请求模型，逐步加入工具结果和新输入</td>
+</tr>
+<tr>
+<td>工具调用与工具执行</td>
+<td>模型提出动作，框架完成解析、授权和分发，执行器返回结果</td>
+</tr>
+<tr>
+<td>提示词与系统权限</td>
+<td>提示词提供行为说明；系统权限限制进程可访问的资源</td>
+</tr>
+<tr>
+<td>会话恢复与文件恢复</td>
+<td>会话恢复重建对话资料；文件恢复通过相应文件或版本控制操作完成</td>
+</tr>
+</tbody></table>
+<p><strong>想一想：</strong> 一个任务先读文件、再改文件、再检查结果，通常可以在一个回合中完成。每次工具调用及其返回，都可能成为后续模型请求的材料。</p>
+<p>本版本的本地 <code>exec</code> 也通过 <code>InProcessAppServerClient</code>（结构体：在同一进程中使用 app-server 能力的客户端） 使用 app-server，详见 06；图中两个前端因此汇入相同服务层。</p>
+<p>下一篇：<a href="01-agent-loop.html">01 · 主循环：根据结果推进任务</a>。我们从 <code>run_turn()</code> 进入循环内部，看工具错误如何成为下一步的依据。</p>
+<h2 id="section-14">源码导读 7. 七章阅读路线与外围组件</h2>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>要回答的问题</th>
+<th>文档</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>00</td>
+<td>整个系统怎样分工？</td>
+<td>本篇</td>
+</tr>
+<tr>
+<td>01</td>
+<td>怎样连续调用模型并执行动作？</td>
+<td><a href="01-agent-loop.html">01 · 主循环：根据结果推进任务</a></td>
+</tr>
+<tr>
+<td>02</td>
+<td>命令和文件修改如何执行、如何受限？</td>
+<td><a href="02-tools-and-sandbox.html">02 · 工具与权限：把动作落实到环境</a></td>
+</tr>
+<tr>
+<td>03</td>
+<td>怎样接入外部工具、技能和扩展？</td>
+<td><a href="03-mcp-and-extensions.html">03 · 扩展接入：取得业务规则与外部能力</a></td>
+</tr>
+<tr>
+<td>04</td>
+<td>长任务的资料如何整理与保存？</td>
+<td><a href="04-context-and-memory.html">04 · 上下文与记忆：保持任务连贯</a></td>
+</tr>
+<tr>
+<td>05</td>
+<td>终端怎样边显示边接收审批？</td>
+<td><a href="05-ui-and-cli.html">05 · 终端交互：让用户参与任务</a></td>
+</tr>
+<tr>
+<td>06</td>
+<td>脚本和 IDE 怎样复用这套能力？</td>
+<td><a href="06-headless-and-ide-server.html">06 · 程序入口：让脚本和 IDE 使用 Harness</a></td>
+</tr>
+</tbody></table>
+<p>全景中还有几组辅助模块：<code>config/</code> 处理配置与约束，<code>features/</code> 管理功能开关，<code>login/</code> 与 <code>model-provider/</code> 负责身份和服务适配，<code>models-manager/</code> 提供模型能力目录；<code>otel/</code>、<code>analytics/</code>、<code>rollout-trace/</code> 提供观测能力；<code>cloud-tasks/</code>、<code>worktree/</code>、<code>git-utils/</code> 处理云任务和工作树；实时音视频模块服务于对应场景。<code>utils/</code>、构建脚本、第三方代码、协议产物和测试快照支撑这些模块的开发与运行。</p>
+<p><strong>阅读范围：</strong> 本系列提供完整目录地图，重点分析七章对应的执行主干和关键分支。代码引用、教学示例及阅读区段分别标注，方便对照检查。</p>
+<h2 id="section-15">源码导读 8. 开工前的准备：配置、身份与模型能力</h2>
+<p>一次整理任务启动前，需要先确定有效配置和管理约束，再选择服务目标与身份，最后读取模型支持的输入和工具能力。这里的“配置”是程序读取的结构化选项，与自然语言项目说明是两层输入。</p>
+<figure class="diagram"><div class="mermaid">flowchart TD
+  A[&quot;收集多层配置：load_config_layers_state〔函数〕&quot;] --&gt; B[&quot;应用信任与管理约束：ConfigRequirements〔结构体〕&quot;]
+  B --&gt; C[&quot;选择服务提供者：create_model_provider〔函数〕&quot;]
+  C --&gt; D[&quot;解析身份与目标：resolve_request_auth〔函数〕&quot;]
+  D --&gt; E[&quot;查询或读取模型目录：ModelsManager〔特征接口〕&quot;]
+  E --&gt; F[&quot;捕获本次能力设置：ResolvedStepSettings〔结构体〕&quot;]
+  F --&gt; G[&quot;构造工具与输入：build_tool_router〔函数〕 / build_prompt〔函数〕&quot;]
+</div><p class="diagram-tools"><a href="assets/diagrams/reference-00-overview-4.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p>图中展示各项准备工作的依赖关系。实现会结合缓存、预热和并发安排初始化，并在需要时刷新配置与身份状态。</p>
+<p><code>load_config_layers_state()</code>（函数：读取并整理多个来源的配置） 处理 package、system、cloud、user、profile、项目及 runtime 等配置来源，并单独处理管理员要求。<code>PROJECT_LOCAL_CONFIG_DENYLIST</code>（常量：项目本地配置禁止覆盖的敏感设置名称清单） 限制项目配置对服务地址、provider、通知命令和遥测等敏感选项的修改，使凭据目标和本地执行入口受可信配置控制。项目信任状态也参与配置层和项目说明的启用判断。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/config/src/loader/mod.rs">配置加载实现</a></p>
+<p><code>model-provider/src/request_setup.rs</code> 将凭据选择、请求目的地和传输约束放进统一的请求上下文。<code>models-manager/src/manager.rs</code> 通过远端或随包目录取得模型信息。工具支持、输入模态、上下文容量等能力与配置共同决定实际请求。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/model-provider/src/request_setup.rs">请求身份解析</a> · <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/models-manager/src/manager.rs">模型目录管理</a></p>
+<p>以下教学伪代码概括了三项准备工作，函数名用于说明职责：</p>
+<pre><code class="language-rust">let config = resolve_config_and_constraints(); // 确定有效配置与管理约束
+let identity = resolve_identity_for_destination(); // 为实际服务目标选择对应身份
+let capabilities = resolve_model_capabilities(); // 查明这个模型能接什么输入、支持什么工具
+prepare_request(config, identity, capabilities); // 三者共同决定怎样构造一次请求
+</code></pre>
+<p>调试时可查 <code>otel/</code>、<code>analytics/</code> 与 <code>rollout-trace/</code>：它们分别提供指标和追踪、产品运行事件、详细轨迹等能力。实际启用项由配置决定。遥测、界面事件与可恢复历史各自服务于运行观测、交互显示和会话恢复。</p>
+</article></main><script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:'17px',primaryColor:'#e7f4ef',primaryTextColor:'#163b36',primaryBorderColor:'#38917a',lineColor:'#5c716c',secondaryColor:'#edf1fa',tertiaryColor:'#fff4dd'},flowchart:{htmlLabels:false,useMaxWidth:true},sequence:{useMaxWidth:true,wrap:true}});window.diagramReady=mermaid.run({querySelector:'.mermaid'}).then(()=>document.body.dataset.diagrams='ready').catch(e=>{document.body.dataset.diagrams='error';console.error(e)});</script><script src="assets/glossary-data.js"></script><script src="assets/term-help.js"></script></body></html>

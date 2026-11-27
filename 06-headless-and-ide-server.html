@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="codex-doc-edition" content="2026-11-27-classroom"><title>第 6 课 · 其他软件怎样接入 · Codex 课堂版</title><link rel="stylesheet" href="assets/style.css"></head><body class="classroom"><a class="skip" href="#content">跳到正文</a><aside><a class="brand" href="index.html">CODEX<br><b>从零读懂运行过程</b></a><p class="eyebrow">七课 · 同一个日常任务</p><nav><a  href="00-overview.html"><span>0</span>先看懂整个过程</a><a  href="01-agent-loop.html"><span>1</span>谁安排下一步</a><a  href="02-tools-and-sandbox.html"><span>2</span>谁移动文件</a><a  href="03-mcp-and-extensions.html"><span>3</span>怎样连接网盘</a><a  href="04-context-and-memory.html"><span>4</span>怎样记住进展</a><a  href="05-ui-and-cli.html"><span>5</span>怎样看进度和确认</a><a aria-current="page" href="06-headless-and-ide-server.html"><span>6</span>其他软件怎样接入</a></nav><p><a href="glossary.html">遇到生词，查这里 ↗</a></p><div class="toc"><strong>这一课怎么读</strong><a href="#section-1">1. 还是整理那四个文件</a><a href="#section-2">2. 先认识“接口”</a><a href="#section-3">3. Codex 提供几种入口？</a><a href="#section-4">4. 来回传递哪些消息？</a><a href="#section-5">5. 看一段最短的接入代码</a><a href="#section-6">6. 不同 SDK 怎样接入？</a><a href="#section-7">7. 一个程序怎样知道任务完成了？</a><a href="#section-8">8. 最后一道练习</a><a href="#section-9">9. 把七课连成一句话</a><a href="#section-10">选读｜协议与 SDK 细节</a></div><p class="version">课堂版 · 2026-11-27<br>源码快照 · 3dbc6f8657</p></aside><main id="content"><div class="toolbar"><span>第 6 课 / 共 7 课</span><a href="06-headless-and-ide-server.md">Markdown</a><button onclick="window.print()">打印</button></div><p class="case-version"><strong>课堂版</strong> · 贯穿任务：整理下载文件夹</p><article><h1>第 6 课｜其他软件怎样使用这套能力？</h1>
+<blockquote>
+<p>本课把“你在聊天框里操作”换成“一个程序提交任务”，看看入口怎样变化。</p>
+</blockquote>
+<h2 id="section-1">1. 还是整理那四个文件</h2>
+<p>假设文件管理应用增加了一个“帮我整理”按钮。</p>
+<p>你点击按钮，应用提交下载目录和整理要求，显示返回的方案。你确认后，应用继续提交决定，并展示移动进度。</p>
+<p>这里，应用承担了上一课界面的职责。后台仍要查看文件、组织模型请求、调用工具和检查结果。</p>
+<h2 id="section-2">2. 先认识“接口”</h2>
+<p><strong>接口是程序之间约定好的操作入口和数据格式。</strong></p>
+<p>文件管理应用需要说清：创建哪段对话、提交什么要求、这次回复对应哪个请求。后台也需要告诉它：收到什么、执行到哪里、需要什么决定、最终结果是什么。</p>
+<p>这些约定让双方能够持续配合。</p>
+<h2 id="section-3">3. Codex 提供几种入口？</h2>
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>可以怎样理解</th>
+<th>本例中的使用方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>exec</td>
+<td>提交一次非交互工作并收取结果的命令入口</td>
+<td>用户已确认具体方案后，脚本执行获准的阶段</td>
+</tr>
+<tr>
+<td>SDK</td>
+<td>封装好的编程接口</td>
+<td>应用通过代码创建或继续任务、读取事件</td>
+</tr>
+<tr>
+<td>app-server</td>
+<td>持续处理客户端请求的后台服务</td>
+<td>文件管理应用展示方案、提交确认、接收进度</td>
+</tr>
+</tbody></table>
+<p>SDK 的中文是“开发工具包”。app-server 可以在本机或其他配置的目标上运行；具体连接方式由入口和设置决定。</p>
+<h2 id="section-4">4. 来回传递哪些消息？</h2>
+<figure class="diagram"><div class="mermaid">flowchart TD
+  A[&quot;应用提交整理要求&quot;] --&gt; B[&quot;后台接收带编号的请求&quot;]
+  B --&gt; C[&quot;Harness 查看文件并准备方案&quot;]
+  C --&gt; D[&quot;应用接收进度和方案&quot;]
+  D --&gt; E[&quot;用户确认，应用提交新输入&quot;]
+  E --&gt; F[&quot;Harness 组织移动和检查&quot;]
+  F --&gt; G[&quot;应用接收完成结果&quot;]
+</div><p class="diagram-tools"><a href="assets/diagrams/06-headless-and-ide-server-1.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p>我们先分清两种消息：</p>
+<ul>
+<li><strong>请求与响应：</strong> 请求提出一项操作，响应带回这项操作的结果；编号用来匹配双方。</li>
+<li><strong>通知：</strong> 报告进度或状态变化，例如新增文字。</li>
+</ul>
+<p>审批可以由后台向应用发起请求，再由应用收集用户选择并回复。</p>
+<h2 id="section-5">5. 看一段最短的接入代码</h2>
+<p>Python SDK 的 <code>CodexClient</code> 是一个<strong>类</strong>。它管理与后台服务的连接和消息处理。</p>
+<p>在它的启动方法里，可以看到这一行：</p>
+<pre><code class="language-python">args.extend([&quot;app-server&quot;, &quot;--listen&quot;, &quot;stdio://&quot;]) # 在启动参数中选择后台服务，并使用标准输入输出通信
+</code></pre>
+<p>args 是保存启动参数的变量。extend 是列表的方法，用来追加几项内容。</p>
+<p>stdio 指标准输入和标准输出。在这条路径中，宿主程序通过进程的输入输出通道交换消息。随后启动代码创建进程，并安排专门的读取线程。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/sdk/python/src/openai_codex/client.py#L242">源码位置</a></p>
+<p>读到这里，只需抓住这个动作：<strong>SDK 为应用建立一条能持续收发消息的后台连接。</strong></p>
+<h2 id="section-6">6. 不同 SDK 怎样接入？</h2>
+<p>本仓库中的两种实现各有路线：</p>
+<ul>
+<li>Python SDK 的 CodexClient 连接 app-server，通过请求与通知管理持续会话。</li>
+<li>TypeScript SDK 的 <code>CodexExec</code> 是一个类，它启动 exec 并逐行读取执行事件。</li>
+</ul>
+<p><strong>JSONL</strong>是一种逐行保存 JSON 数据的格式，exec 可以用它输出事件。每一行表示一项结构化消息，应用据此更新任务状态。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/sdk/typescript/src/exec.ts">TypeScript 接入代码</a></p>
+<p>具体入口对审批和交互的处理能力不同。文件管理应用需要持续展示方案并收集决定时，应选择相应的会话接口；批处理阶段则按已经确认的范围和实际配置运行。</p>
+<h2 id="section-7">7. 一个程序怎样知道任务完成了？</h2>
+<p>应用要结合后台返回的回合状态、工具结果和检查依据判断。</p>
+<p>本例最后应能显示：照片、发票和歌曲分别到了对应目录，安装包留在原位，四个原文件齐全。执行错误和待处理问题也要传回上层。</p>
+<p>后台源码中的 <code>MessageProcessor</code> 是结构体，负责校验并分发客户端请求；<code>run_turn</code> 函数组织核心工作。你在前几课认识的职责，在这里通过接口连接到了宿主程序。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/app-server/src/message_processor.rs#L996">请求处理入口</a></p>
+<h2 id="section-8">8. 最后一道练习</h2>
+<p><strong>应用收到方案后，用户还在阅读。下一步应等待哪项信息？</strong></p>
+<details>
+<summary>看答案与理由</summary>
+
+<p>等待用户对方案的确认或修改意见。应用把决定提交给对应会话，后台再依据这项输入安排后续动作。工具权限审批按实际策略另外处理。</p>
+</details>
+
+<h2 id="section-9">9. 把七课连成一句话</h2>
+<p><strong>用户提出目标，Harness 整理资料并请求模型，工具执行获准动作，实际结果进入下一次判断；界面或宿主程序把人连接到这个过程。</strong></p>
+<p>现在再回看文件夹整理：</p>
+<ol>
+<li>第 1 课安排前后步骤。</li>
+<li>第 2 课落实文件操作和权限。</li>
+<li>第 3 课在需要时接入外部工具。</li>
+<li>第 4 课保存资料与进度。</li>
+<li>第 5 课让用户看见并参与。</li>
+<li>第 6 课让其他程序也能使用这些能力。</li>
+</ol>
+<p>这些职责共同构成了总纲中介绍的 Harness 运行体系和使用入口。</p>
+<h2 id="section-10">选读｜协议与 SDK 细节</h2>
+<details>
+<summary>展开 exec、app-server、两种 SDK 与审批默认行为</summary>
+
+<p><a href="reference/06-headless-and-ide-server.html">源码参考：程序集成</a></p>
+<p>参考篇保留协议字段、消息类型、初始化过程和各入口的具体行为。对接真实程序时，还要确认所用 SDK 与运行时版本。</p>
+</details>
+
+<p>回到 <a href="00-overview.html">第 0 课：从一句要求看懂整个过程</a>。</p>
+</article><footer><a href="05-ui-and-cli.html">← 上一课</a><a href="00-overview.html">回看总览 ↑</a></footer></main><script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:'17px',primaryColor:'#e7f4ef',primaryTextColor:'#163b36',primaryBorderColor:'#38917a',lineColor:'#5c716c',secondaryColor:'#edf1fa',tertiaryColor:'#fff4dd'},flowchart:{htmlLabels:false,useMaxWidth:true},sequence:{useMaxWidth:true,wrap:true}});window.diagramReady=mermaid.run({querySelector:'.mermaid'}).then(()=>document.body.dataset.diagrams='ready').catch(e=>{document.body.dataset.diagrams='error';console.error(e)});</script><script src="assets/glossary-data.js"></script><script src="assets/term-help.js"></script></body></html>

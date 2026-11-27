@@ -1,0 +1,628 @@
+{
+  "CodexThread": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/codex_thread.rs",
+      "line": 210
+    }
+  ],
+  "Session": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/session/session.rs",
+      "line": 73
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/exec-server/src/client.rs",
+      "line": 268
+    },
+    {
+      "kind": "enum",
+      "file": "codex-rs/linux-sandbox/src/managed_tcp_stack.rs",
+      "line": 112
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/analytics/client.rs",
+      "line": 29
+    }
+  ],
+  "TurnContext": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/session/turn_context.rs",
+      "line": 346
+    }
+  ],
+  "StepContext": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/session/step_context.rs",
+      "line": 28
+    }
+  ],
+  "RegularTask": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tasks/regular.rs",
+      "line": 36
+    }
+  ],
+  "Prompt": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/client_common.rs",
+      "line": 25
+    }
+  ],
+  "SamplingRequestResult": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/session/turn.rs",
+      "line": 2281
+    }
+  ],
+  "ModelClient": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/client.rs",
+      "line": 306
+    }
+  ],
+  "ModelClientSession": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/client.rs",
+      "line": 337
+    }
+  ],
+  "ResponseItem": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/protocol/src/models.rs",
+      "line": 1128
+    }
+  ],
+  "ResponseEvent": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/codex-api/src/common.rs",
+      "line": 117
+    }
+  ],
+  "CodexErr": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/protocol/src/error.rs",
+      "line": 78
+    }
+  ],
+  "FunctionCallError": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/tools/src/function_call_error.rs",
+      "line": 5
+    }
+  ],
+  "ToolRouter": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/router.rs",
+      "line": 99
+    }
+  ],
+  "ToolCall": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/router.rs",
+      "line": 49
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/rollout-trace/src/model/runtime.rs",
+      "line": 120
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/tools/src/tool_call.rs",
+      "line": 148
+    }
+  ],
+  "ToolCallRuntime": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/parallel.rs",
+      "line": 48
+    }
+  ],
+  "ToolRegistry": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/registry.rs",
+      "line": 466
+    }
+  ],
+  "RegisteredTool": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/registry.rs",
+      "line": 440
+    }
+  ],
+  "ToolSpec": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/tools/src/tool_spec.rs",
+      "line": 22
+    }
+  ],
+  "ToolInvocation": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/context.rs",
+      "line": 112
+    }
+  ],
+  "ToolOrchestrator": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/orchestrator.rs",
+      "line": 42
+    }
+  ],
+  "ToolRuntime": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/core/src/tools/sandboxing.rs",
+      "line": 388
+    }
+  ],
+  "ToolExecutor": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/tools/src/tool_executor.rs",
+      "line": 106
+    }
+  ],
+  "ToolEmitter": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/core/src/tools/events.rs",
+      "line": 194
+    }
+  ],
+  "ToolError": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/core/src/tools/sandboxing.rs",
+      "line": 383
+    }
+  ],
+  "ExecApprovalRequirement": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/core/src/tools/sandboxing.rs",
+      "line": 162
+    }
+  ],
+  "SandboxManager": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/sandboxing/src/manager.rs",
+      "line": 320
+    }
+  ],
+  "SandboxExecRequest": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/sandboxing/src/manager.rs",
+      "line": 105
+    }
+  ],
+  "ApplyPatchHandler": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/handlers/apply_patch.rs",
+      "line": 69
+    }
+  ],
+  "ApplyPatchRuntime": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/runtimes/apply_patch.rs",
+      "line": 71
+    }
+  ],
+  "Hunk": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/apply-patch/src/parser.rs",
+      "line": 66
+    }
+  ],
+  "AppliedPatchDelta": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/apply-patch/src/lib.rs",
+      "line": 215
+    }
+  ],
+  "ApplyPatchFailure": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/apply-patch/src/lib.rs",
+      "line": 282
+    }
+  ],
+  "ExecutorFileSystem": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/file-system/src/lib.rs",
+      "line": 621
+    }
+  ],
+  "TurnDiffTracker": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/turn_diff_tracker.rs",
+      "line": 49
+    }
+  ],
+  "McpManager": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/mcp.rs",
+      "line": 113
+    }
+  ],
+  "McpBinding": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/codex-mcp/src/binding.rs",
+      "line": 42
+    }
+  ],
+  "PreparedMcpCall": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/codex-mcp/src/binding.rs",
+      "line": 193
+    }
+  ],
+  "McpRuntimeProjection": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/mcp.rs",
+      "line": 52
+    }
+  ],
+  "McpConnectionPool": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/codex-mcp/src/connection_pool.rs",
+      "line": 76
+    }
+  ],
+  "RmcpClient": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/rmcp-client/src/rmcp_client.rs",
+      "line": 416
+    }
+  ],
+  "CallToolResult": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/protocol/src/mcp.rs",
+      "line": 351
+    }
+  ],
+  "McpInvocation": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/protocol/src/protocol.rs",
+      "line": 3043
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/history_cell/mcp.rs",
+      "line": 62
+    }
+  ],
+  "McpRefresh": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/session/mcp_refresh.rs",
+      "line": 13
+    }
+  ],
+  "McpProtocolMode": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/rmcp-client/src/protocol_mode.rs",
+      "line": 9
+    }
+  ],
+  "DynamicToolHandler": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/tools/handlers/dynamic.rs",
+      "line": 34
+    }
+  ],
+  "ExtensionRegistryBuilder": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/ext/extension-api/src/registry.rs",
+      "line": 22
+    }
+  ],
+  "AgentControl": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/core/src/agent/api.rs",
+      "line": 41
+    }
+  ],
+  "PreToolUseOutcome": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/hooks/src/events/pre_tool_use.rs",
+      "line": 43
+    }
+  ],
+  "AgentsMdManager": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/agents_md_manager.rs",
+      "line": 23
+    }
+  ],
+  "ContextManager": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/context_manager/history.rs",
+      "line": 105
+    }
+  ],
+  "ThreadStore": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/thread-store/src/store.rs",
+      "line": 156
+    }
+  ],
+  "LocalThreadStore": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/thread-store/src/local/mod.rs",
+      "line": 149
+    }
+  ],
+  "RolloutRecorder": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/rollout/src/recorder.rs",
+      "line": 83
+    }
+  ],
+  "ResponseItemEnvelope": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/history/src/lib.rs",
+      "line": 62
+    }
+  ],
+  "TruncationPolicy": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/protocol/src/protocol.rs",
+      "line": 3833
+    }
+  ],
+  "InProcessAppServerClient": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/app-server-client/src/lib.rs",
+      "line": 363
+    }
+  ],
+  "MessageProcessor": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/app-server/src/message_processor.rs",
+      "line": 154
+    }
+  ],
+  "TurnRequestProcessor": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/app-server/src/request_processors/turn_processor.rs",
+      "line": 87
+    }
+  ],
+  "App": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/cloud-tasks/src/app.rs",
+      "line": 47
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/app.rs",
+      "line": 564
+    }
+  ],
+  "ChatWidget": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/chatwidget.rs",
+      "line": 535
+    }
+  ],
+  "Tui": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/config/src/types.rs",
+      "line": 908
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/tui.rs",
+      "line": 730
+    }
+  ],
+  "TuiEventStream": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/tui/event_stream.rs",
+      "line": 174
+    }
+  ],
+  "ChatComposer": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/bottom_pane/chat_composer.rs",
+      "line": 648
+    }
+  ],
+  "CustomTerminal": [],
+  "AppServerTarget": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/tui/src/lib.rs",
+      "line": 343
+    }
+  ],
+  "FrameRequester": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/tui/frame_requester.rs",
+      "line": 31
+    }
+  ],
+  "FrameScheduler": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/tui/frame_requester.rs",
+      "line": 76
+    }
+  ],
+  "StreamController": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/streaming/controller.rs",
+      "line": 590
+    }
+  ],
+  "StreamCore": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/streaming/controller.rs",
+      "line": 86
+    }
+  ],
+  "ApprovalOverlay": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/bottom_pane/approval_overlay.rs",
+      "line": 186
+    }
+  ],
+  "PendingAppServerRequests": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/tui/src/app/app_server_requests.rs",
+      "line": 75
+    }
+  ],
+  "CommandExecutionRequestApprovalParams": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/app-server-protocol/src/protocol/v2/item.rs",
+      "line": 1691
+    }
+  ],
+  "ReviewDecision": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/protocol/src/protocol.rs",
+      "line": 4590
+    },
+    {
+      "kind": "enum",
+      "file": "codex-rs/tui/src/history_cell/approvals.rs",
+      "line": 26
+    }
+  ],
+  "AppServerClient": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/app-server-client/src/lib.rs",
+      "line": 381
+    }
+  ],
+  "ConnectionRpcGate": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/app-server/src/connection_rpc_gate.rs",
+      "line": 16
+    }
+  ],
+  "EventProcessor": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/exec/src/event_processor.rs",
+      "line": 15
+    }
+  ],
+  "EventProcessorWithJsonOutput": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/exec/src/event_processor_with_jsonl_output.rs",
+      "line": 60
+    }
+  ],
+  "TurnInput": [
+    {
+      "kind": "enum",
+      "file": "codex-rs/core/src/session/input_queue.rs",
+      "line": 44
+    },
+    {
+      "kind": "enum",
+      "file": "codex-rs/protocol/src/turn_input.rs",
+      "line": 30
+    }
+  ],
+  "ConfigRequirements": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/app-server-protocol/src/protocol/v2/config.rs",
+      "line": 417
+    },
+    {
+      "kind": "struct",
+      "file": "codex-rs/config/src/config_requirements.rs",
+      "line": 169
+    }
+  ],
+  "ModelsManager": [
+    {
+      "kind": "trait",
+      "file": "codex-rs/models-manager/src/manager.rs",
+      "line": 159
+    }
+  ],
+  "ResolvedStepSettings": [
+    {
+      "kind": "struct",
+      "file": "codex-rs/core/src/session/step_settings.rs",
+      "line": 44
+    }
+  ],
+  "CancellationToken": [],
+  "Option": [],
+  "Drop": []
+}

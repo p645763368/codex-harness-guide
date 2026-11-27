@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="codex-doc-edition" content="2026-11-27-classroom"><title>第 2 课 · 谁移动文件 · Codex 课堂版</title><link rel="stylesheet" href="assets/style.css"></head><body class="classroom"><a class="skip" href="#content">跳到正文</a><aside><a class="brand" href="index.html">CODEX<br><b>从零读懂运行过程</b></a><p class="eyebrow">七课 · 同一个日常任务</p><nav><a  href="00-overview.html"><span>0</span>先看懂整个过程</a><a  href="01-agent-loop.html"><span>1</span>谁安排下一步</a><a aria-current="page" href="02-tools-and-sandbox.html"><span>2</span>谁移动文件</a><a  href="03-mcp-and-extensions.html"><span>3</span>怎样连接网盘</a><a  href="04-context-and-memory.html"><span>4</span>怎样记住进展</a><a  href="05-ui-and-cli.html"><span>5</span>怎样看进度和确认</a><a  href="06-headless-and-ide-server.html"><span>6</span>其他软件怎样接入</a></nav><p><a href="glossary.html">遇到生词，查这里 ↗</a></p><div class="toc"><strong>这一课怎么读</strong><a href="#section-1">1. 用户已经确认了方案</a><a href="#section-2">2. 先把一张操作请求读完整</a><a href="#section-3">3. 为什么还要检查权限？</a><a href="#section-4">4. 怎样知道移动成功了？</a><a href="#section-5">5. 源码里有哪些角色？</a><a href="#section-6">6. 文本修改工具又是怎样工作的？</a><a href="#section-7">7. 做一道判断题</a><a href="#section-8">选读｜平台和实现细节</a></div><p class="version">课堂版 · 2026-11-27<br>源码快照 · 3dbc6f8657</p></aside><main id="content"><div class="toolbar"><span>第 2 课 / 共 7 课</span><a href="02-tools-and-sandbox.md">Markdown</a><button onclick="window.print()">打印</button></div><p class="case-version"><strong>课堂版</strong> · 贯穿任务：整理下载文件夹</p><article><h1>第 2 课｜文件究竟是谁移动的？</h1>
+<blockquote>
+<p>本课学会看清两件事：哪个程序执行动作，以及动作执行到什么程度。</p>
+</blockquote>
+<h2 id="section-1">1. 用户已经确认了方案</h2>
+<p>照片进入“照片”目录，发票进入“文档”，歌曲进入“音乐”，安装包保留原位。</p>
+<p>现在模型提出“移动旅行照片.jpg”这个操作。调用中要带上原位置和目标位置等参数。</p>
+<p><strong>工具是执行实际操作的程序能力。</strong> 框架把调用送到对应实现，工具再访问文件系统并返回结果。</p>
+<h2 id="section-2">2. 先把一张操作请求读完整</h2>
+<p>可以把一次移动请求想成下面这张表。它是教学示意，实际字段由工具定义决定。</p>
+<table>
+<thead>
+<tr>
+<th>要说清什么</th>
+<th>本例填写什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>做什么</td>
+<td>移动文件</td>
+</tr>
+<tr>
+<td>操作哪个文件</td>
+<td>指定下载文件夹中的旅行照片.jpg</td>
+</tr>
+<tr>
+<td>移到哪里</td>
+<td>同一文件夹下的“照片”目录</td>
+</tr>
+<tr>
+<td>依据什么执行</td>
+<td>用户确认的方案及当前有效权限</td>
+</tr>
+</tbody></table>
+<p>工具还会遇到现实情况：源文件已移动、目标目录尚未建立、目标位置同名、文件正在被其他程序占用。这些情况需要通过结果返回。</p>
+<h2 id="section-3">3. 为什么还要检查权限？</h2>
+<p>用户要求决定工作目标和授权范围。程序还要结合当前配置，确认操作可以访问哪些目录、使用哪些能力。</p>
+<p><strong>审批</strong>处理某次动作是否获准。<strong>沙箱</strong>通过系统或执行环境的限制，规定进程实际能访问的资源。</p>
+<p>本例里，“先给方案，确认后再移动”是用户明确提出的步骤，可以通过聊天确认完成。工具权限审批则按当前策略处理。</p>
+<figure class="diagram"><div class="mermaid">flowchart TD
+  A[&quot;收到移动请求&quot;] --&gt; B[&quot;核对文件与目标位置&quot;]
+  B --&gt; C[&quot;检查权限和所需审批&quot;]
+  C --&gt;|获准| D[&quot;执行移动&quot;]
+  C --&gt;|拒绝| E[&quot;返回决定和原因&quot;]
+  D --&gt; F[&quot;返回成功或错误&quot;]
+  F --&gt; G[&quot;读回实际位置&quot;]
+</div><p class="diagram-tools"><a href="assets/diagrams/02-tools-and-sandbox-1.svg" target="_blank">放大此图 ↗</a></p></figure>
+<h2 id="section-4">4. 怎样知道移动成功了？</h2>
+<p>先看工具返回，再读回文件清单。</p>
+<p>如果照片确实出现在目标目录，原位置也符合预期，就取得了位置变化的证据。需要确认内容完整时，再使用适用的读取或完整性检查。</p>
+<p>完成整个任务时，逐项核对：</p>
+<ol>
+<li>四个原文件都能找到。</li>
+<li>照片、发票和歌曲位于确认的分类目录。</li>
+<li>安装包仍在原位。</li>
+<li>文件内容保持原样。</li>
+</ol>
+<p>一次失败也可能发生在部分动作已完成以后。因此后续处理要结合实际状态。</p>
+<h2 id="section-5">5. 源码里有哪些角色？</h2>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>类别</th>
+<th>在执行中的职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ToolRouter</code></td>
+<td>结构体</td>
+<td>把调用送到对应工具</td>
+</tr>
+<tr>
+<td><code>ToolOrchestrator</code></td>
+<td>结构体</td>
+<td>协调适用工具的审批、沙箱和重试</td>
+</tr>
+<tr>
+<td><code>ExecApprovalRequirement</code></td>
+<td>枚举</td>
+<td>表达可执行、需要审批或禁止等情况</td>
+</tr>
+</tbody></table>
+<p>结构体把相关数据组织起来，并可提供方法；枚举列出几种明确的情况。</p>
+<p>下面是审批判断中的一小段源码：</p>
+<pre><code class="language-rust">ExecApprovalRequirement::Forbidden { reason } =&gt; { // 这次判断结果是“禁止”，并带有原因
+    return Err(ToolError::Rejected(reason.clone())); // 返回拒绝结果，结束当前执行路径
+}
+</code></pre>
+<p>Forbidden 是枚举中的一个成员，reason 保存原因，return 表示交回结果，Err 表示错误结果。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/tools/orchestrator.rs#L125">对应源码</a></p>
+<h2 id="section-6">6. 文本修改工具又是怎样工作的？</h2>
+<p>文件整理主要使用目录与文件操作。完成后，如果用户希望保存“整理说明.txt”，框架也可以用文本补丁工具更新说明。</p>
+<p><strong>Patch 是一份修改指令，Diff 是修改前后的差异。</strong></p>
+<p>下面的教学补丁把一行状态更新为已完成：</p>
+<pre><code class="language-diff">*** Begin Patch
+*** Update File: 整理说明.txt
+@@
+-状态：等待用户确认。
++状态：用户已确认，三个文件已归类，安装包保留原位。
+*** End Patch
+</code></pre>
+<p>减号行是旧内容，加号行是新内容。工具先解析补丁、检查路径与权限，再执行修改。说明文字应根据实际检查结果填写。</p>
+<p>源码使用 <code>AppliedPatchDelta</code> 这一结构体保存已经发生的文件变化；失败结果也可以携带已完成的变化。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/tools/handlers/apply_patch.rs#L584">补丁执行结果</a></p>
+<h2 id="section-7">7. 做一道判断题</h2>
+<p><strong>工具说“发票移动失败”，照片此前已经成功移动。继续任务前应该查看什么？</strong></p>
+<details>
+<summary>看答案与理由</summary>
+
+<p>查看各次工具结果，并读取当前目录。先确定照片、发票和歌曲各在什么位置，再处理失败原因。这样能按真实进度继续工作。</p>
+</details>
+
+<p>本课带走一句话：<strong>工具负责实际动作，返回结果和读回检查告诉我们动作完成了多少。</strong></p>
+<h2 id="section-8">选读｜平台和实现细节</h2>
+<details>
+<summary>展开工具执行、Patch、进程与沙箱源码</summary>
+
+<p><a href="reference/02-tools-and-sandbox.html">源码参考：工具与沙箱</a></p>
+<p>参考篇介绍命令进程管理、补丁部分完成，以及 Linux、macOS、Windows 的隔离实现。具体启用的后端由配置与环境决定。</p>
+</details>
+
+<p>下一课：<a href="03-mcp-and-extensions.html">文件放在网盘时，怎样接上工具？</a></p>
+</article><footer><a href="01-agent-loop.html">← 上一课</a><a href="03-mcp-and-extensions.html">下一课 →</a></footer></main><script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:'17px',primaryColor:'#e7f4ef',primaryTextColor:'#163b36',primaryBorderColor:'#38917a',lineColor:'#5c716c',secondaryColor:'#edf1fa',tertiaryColor:'#fff4dd'},flowchart:{htmlLabels:false,useMaxWidth:true},sequence:{useMaxWidth:true,wrap:true}});window.diagramReady=mermaid.run({querySelector:'.mermaid'}).then(()=>document.body.dataset.diagrams='ready').catch(e=>{document.body.dataset.diagrams='error';console.error(e)});</script><script src="assets/glossary-data.js"></script><script src="assets/term-help.js"></script></body></html>

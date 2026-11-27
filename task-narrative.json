@@ -1,0 +1,53 @@
+{
+  "task": "整理下载文件夹",
+  "initial": [
+    {
+      "name": "旅行照片.jpg",
+      "id": "photo"
+    },
+    {
+      "name": "电子发票.pdf",
+      "id": "document"
+    },
+    {
+      "name": "喜欢的歌.mp3",
+      "id": "music"
+    },
+    {
+      "name": "软件安装包.exe",
+      "id": "installer"
+    }
+  ],
+  "plannedResult": [
+    {
+      "name": "旅行照片.jpg",
+      "id": "photo",
+      "path": "照片/旅行照片.jpg"
+    },
+    {
+      "name": "电子发票.pdf",
+      "id": "document",
+      "path": "文档/电子发票.pdf"
+    },
+    {
+      "name": "喜欢的歌.mp3",
+      "id": "music",
+      "path": "音乐/喜欢的歌.mp3"
+    },
+    {
+      "name": "软件安装包.exe",
+      "id": "installer",
+      "path": "软件安装包.exe"
+    }
+  ],
+  "sequence": [
+    "查看文件",
+    "展示方案",
+    "接收确认",
+    "创建目录并移动",
+    "读回检查",
+    "汇报"
+  ],
+  "extension": "网盘目录作为同一任务的可选执行位置",
+  "artifact": "按需更新整理说明.txt"
+}

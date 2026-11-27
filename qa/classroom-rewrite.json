@@ -1,0 +1,20 @@
+{
+  "edition": "2026-11-27-classroom",
+  "task": "整理下载文件夹",
+  "method": "具体情景、逐步解释、少量术语、短代码、带答案练习、选读参考",
+  "chapters": [
+    "00-overview",
+    "01-agent-loop",
+    "02-tools-and-sandbox",
+    "03-mcp-and-extensions",
+    "04-context-and-memory",
+    "05-ui-and-cli",
+    "06-headless-and-ide-server"
+  ],
+  "staticChecks": [
+    "七课均含练习答案和选读入口",
+    "旧面积示例词汇检查通过",
+    "主课文采用正向说明",
+    "已有本地渲染验证通过"
+  ]
+}

@@ -1,0 +1,342 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="../"><title>选读源码参考 · 怎样连接网盘</title><link rel="stylesheet" href="assets/style.css"></head><body><main style="margin:0 auto;max-width:1200px"><p><a href="03-mcp-and-extensions.html">← 回到第 3 课</a></p><p class="case-version">选读资料：详细实现、边界条件与源码位置</p><article><h1>03 · 扩展接入：取得业务规则与外部能力</h1>
+<blockquote>
+<p>基于 <code>3dbc6f8657</code>。本章介绍 MCP 服务、客户端动态工具、Skill、运行时扩展和 Code Mode 的职责与接入方式。</p>
+</blockquote>
+<p><a href="00-overview.html">回看 Harness 总纲</a></p>
+<h2 id="section-1">1. 同一个任务：文件位于网盘时，怎样接入工具</h2>
+<p>主线例子整理本地下载文件夹。本章把同样四个文件放到一个网盘的“下载”目录，仍采用相同方案：照片、文档、音乐分别归类，安装包留在原位。</p>
+<p>假设用户已经连接一个提供“查看文件、创建目录、移动文件”能力的网盘 MCP 服务。模型可以先查询清单，提出方案，收到用户确认后调用服务，最后重新查看网盘中的实际位置。</p>
+<p>这是同一任务的另一种执行位置，用来解释 MCP 接入。具体服务及其能力是教学设定；实际运行采用用户选定的位置与已授权工具。服务负责网盘内的操作，Codex 负责发现、调用与反馈处理。</p>
+<h2 id="section-2">2. 为什么需要扩展接入：把业务能力接到统一工作过程</h2>
+<p>网盘有自己的账户、文件编号和操作接口。MCP 提供共同的能力描述和调用格式，让框架查询有哪些工具、需要什么参数，以及返回什么结果。</p>
+<p>连接建立后，框架还要确认当前工具的可见性、连接身份和调用权限。目录中的文件编号可以帮助服务准确定位要移动的文件，用户确认的方案则规定目标位置。</p>
+<p>Skill 可以说明整理步骤和冲突处理方法，运行扩展可以补充工具或检查环节。它们按各自约定参与同一任务。</p>
+<h2 id="section-3">3. 怎样与其他部分配合：把外部结果带回同一条反馈链</h2>
+<table>
+<thead>
+<tr>
+<th>接入层收到什么</th>
+<th>它做什么</th>
+<th>它交回什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>已连接网盘服务的配置</td>
+<td>建立连接、查询工具目录</td>
+<td>当前可用工具说明与连接绑定</td>
+</tr>
+<tr>
+<td>查看、创建或移动调用及参数</td>
+<td>校验工具、处理审批、发送请求</td>
+<td>文件清单、操作结果或明确错误</td>
+</tr>
+<tr>
+<td>工具目录或连接变化</td>
+<td>发布新的可用能力快照</td>
+<td>后续请求采用的工具计划</td>
+</tr>
+</tbody></table>
+<p>01 章把网盘返回结果交给后续模型请求；02 章所讲的执行职责在这里由外部服务承担；04 章保存文件编号、用户决定和实际结果。05、06 章承接用户或宿主程序的交互。</p>
+<p>本章的关注点是：选定的网盘能力怎样进入工具目录，一次文件操作怎样到达正确连接，以及完成结果怎样返回主循环。</p>
+<h2 id="section-4">4. 数据流转：发现、绑定、调用、刷新</h2>
+<figure class="diagram"><div class="mermaid">sequenceDiagram
+  participant S as 会话核心 Session〔结构体〕
+  participant M as 管理目录 McpManager〔结构体〕
+  participant C as 连接客户端 RmcpClient〔结构体〕
+  participant P as 外部 MCP〔工具通信协议〕 服务
+  participant L as 远端模型服务
+  S-&gt;&gt;M: 汇总配置和扩展贡献：McpRuntimeProjection〔结构体〕
+  M-&gt;&gt;C: 取得或建立连接：McpConnectionPool〔结构体〕
+  C-&gt;&gt;P: 建立兼容生命周期：initialize〔方法或协议消息名〕 / discovery〔协议流程〕
+  C-&gt;&gt;P: 询问可用工具：list_tools〔方法〕
+  P--&gt;&gt;C: 返回名称、描述、输入结构及元数据
+  M--&gt;&gt;S: 冻结工具与执行句柄：McpBinding〔结构体〕
+  S-&gt;&gt;L: 发布本次工具计划：build_tool_router〔函数〕
+  Note over S,L: Session 使用 StepContext 数据准备请求；模型服务生成输出
+  L--&gt;&gt;S: 生成工具调用：ToolCall〔结构体〕
+  S-&gt;&gt;S: 校验连接与审批：handle_mcp_tool_call〔函数〕
+  S-&gt;&gt;C: 准备并移交：PreparedMcpCall〔结构体〕::call_with_admission〔方法〕
+  C-&gt;&gt;P: 调用工具：tools/call〔协议方法名〕
+  P--&gt;&gt;C: 返回结果或错误：CallToolResult〔结构体〕
+  C--&gt;&gt;S: 整理结果、发布完成事件
+  S-&gt;&gt;L: 下一次请求携带工具结果
+  Note over M,S: 目录变化经 McpRefresh〔结构体〕 发布新快照；已捕获调用保留自己的绑定
+</div><p class="diagram-tools"><a href="assets/diagrams/reference-03-mcp-and-extensions-1.svg" target="_blank">放大此图 ↗</a></p></figure>
+<h3>本章名称说明</h3>
+<table>
+<thead>
+<tr>
+<th>名称</th>
+<th>它是什么</th>
+<th>用日常话说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>MCP</code></td>
+<td>工具通信协议</td>
+<td>用于连接外部服务、查询能力并调用工具或读取资源的约定。</td>
+</tr>
+<tr>
+<td><code>OAuth</code></td>
+<td>身份授权机制</td>
+<td>让客户端取得访问服务的身份凭据，实际动作仍受对应策略控制。</td>
+</tr>
+<tr>
+<td><code>schema</code></td>
+<td>数据格式说明</td>
+<td>规定一份输入或输出有哪些字段，以及各字段的类型和要求。</td>
+</tr>
+<tr>
+<td><code>命名空间</code></td>
+<td>名称分组</td>
+<td>给名称加上所属范围，使不同来源的同名工具可以区分。</td>
+</tr>
+<tr>
+<td><code>生命周期</code></td>
+<td>过程范围</td>
+<td>一个对象从创建、使用到关闭和清理的全过程。</td>
+</tr>
+<tr>
+<td><code>句柄</code></td>
+<td>访问凭据对象</td>
+<td>程序保留的引用或编号，用来继续操作某个连接、进程或资源。</td>
+</tr>
+<tr>
+<td><code>Skill</code></td>
+<td>操作说明包</td>
+<td>描述怎样完成某类任务，通常以 SKILL.md 为入口。</td>
+</tr>
+<tr>
+<td><code>Code Mode</code></td>
+<td>工具组织方式</td>
+<td>让模型通过一段代码组合工具调用，使用配置好的运行能力。</td>
+</tr>
+<tr>
+<td><code>McpBinding</code></td>
+<td>结构体</td>
+<td>保存某一版工具目录与对应连接的绑定记录。</td>
+</tr>
+<tr>
+<td><code>PreparedMcpCall</code></td>
+<td>结构体</td>
+<td>已经绑定好服务器、工具及相关信息的调用准备记录。</td>
+</tr>
+<tr>
+<td><code>RmcpClient</code></td>
+<td>结构体</td>
+<td>与 MCP 服务通信的客户端，提供初始化、查询工具和调用操作。</td>
+</tr>
+<tr>
+<td><code>AgentControl</code></td>
+<td>特征接口</td>
+<td>规定代理之间如何创建、发信、查看和中断等协调操作。</td>
+</tr>
+<tr>
+<td><code>contributor</code></td>
+<td>扩展角色</td>
+<td>通过框架预留接口贡献工具、上下文、设置或生命周期处理的实现。</td>
+</tr>
+<tr>
+<td><code>hook</code></td>
+<td>触发机制</td>
+<td>程序走到指定节点时执行的附加步骤，例如工具运行前检查。</td>
+</tr>
+</tbody></table>
+<p>图中展示适配层的概念时序。连接按协商的协议模式选择 initialize 或 discovery 等生命周期步骤，实际消息顺序以该模式的实现为准。</p>
+<h2 id="section-5">5. 核心文件与三层职责</h2>
+<p><strong>带着任务读源码：</strong> 服务配置进入连接管理，工具目录提供查看和移动等说明，调用层发送所选文件与目标位置，返回结果再进入会话资料。</p>
+<table>
+<thead>
+<tr>
+<th>层次</th>
+<th>文件（相对 <code>codex-rs/</code>）</th>
+<th>职责</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>会话整合层</td>
+<td><a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/mcp.rs">core/src/mcp.rs</a></td>
+<td><code>McpManager</code>（结构体：整理会话的外部工具配置、插件选择和目录的对象） 合并配置、选中插件、扩展与环境权限</td>
+</tr>
+<tr>
+<td>稳定绑定层</td>
+<td><a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/codex-mcp/src/binding.rs#L42">codex-mcp/src/binding.rs</a></td>
+<td><code>McpBinding</code> 固定目录与调用句柄；<code>PreparedMcpCall</code> 绑定实际执行对象</td>
+</tr>
+<tr>
+<td>连接复用层</td>
+<td><code>codex-mcp/src/connection_pool.rs</code>、<code>connection_manager.rs</code></td>
+<td>连接、租约、共享协商、淘汰和关闭</td>
+</tr>
+<tr>
+<td>协议客户端</td>
+<td><a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/rmcp-client/src/rmcp_client.rs#L679">rmcp-client/src/rmcp_client.rs</a></td>
+<td>初始化、列工具、调用、超时、OAuth、取消</td>
+</tr>
+<tr>
+<td>模型工具整合</td>
+<td><code>core/src/tools/spec_plan.rs</code>、<code>mcp_tool_exposure.rs</code></td>
+<td>将目录变成适用的模型可见工具</td>
+</tr>
+<tr>
+<td>单次调用</td>
+<td><a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/mcp_tool_call.rs#L159">core/src/mcp_tool_call.rs</a></td>
+<td>参数、元数据、权限、审批、移交与结果</td>
+</tr>
+<tr>
+<td>刷新管理</td>
+<td><code>core/src/session/mcp_refresh.rs</code>、<code>mcp_runtime.rs</code></td>
+<td>串行发布新运行时，处理未完成刷新</td>
+</tr>
+</tbody></table>
+<h3>5.1 三种连接方式</h3>
+<p><code>RmcpClient</code> 提供 stdio、Streamable HTTP 和进程内客户端入口。它们分别通过进程管道、HTTP 服务地址和进程内传输通信；启动器与 executor transport 决定服务在哪个环境运行。</p>
+<p><code>initialize()</code>（方法或协议消息名：在客户端代码中是初始化操作，在通信消息中是握手请求名称） 的状态机在 <code>Connecting</code>（枚举成员：MCP 客户端正在建立连接的状态）、<code>Ready</code>（枚举成员：MCP 客户端连接已就绪的状态）、<code>Closed</code>（枚举成员：MCP 客户端已经关闭的状态） 之间变化：重复初始化和已经关闭都会报错。它在握手成功后存储 peer 信息，并保存必要的 OAuth 状态。<code>list_tools()</code>（方法：MCP 客户端向服务查询工具列表） 则处理分页请求、鉴权刷新和取消能力。</p>
+<h3>5.2 协议模式与版本协商</h3>
+<p>这个快照的 <code>McpProtocolMode</code>（枚举：MCP 客户端的协议兼容模式分类） 有 <code>Legacy</code>（枚举成员：McpProtocolMode 中使用既有兼容生命周期的模式）、<code>V20260728</code>（枚举成员：McpProtocolMode 中允许相应新版生命周期的模式）、<code>DiscoverLocalStdio</code>（枚举成员：McpProtocolMode 中允许探测本地标准输入输出服务的模式）。Legacy 首选 2025-06-18；新模式可使用 2026-07-28 生命周期，并保留兼容逻辑。stdio 是否进入新模式还受配置标记及发现模式影响。<a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/rmcp-client/src/protocol_mode.rs#L9">协议选择源码</a></p>
+<p>以上版本信息来自本系列固定提交。对接具体服务时，需要确认双方支持的协议模式与协商结果。</p>
+<h2 id="section-6">6. 按当前请求组织工具目录</h2>
+<p><strong>对应本例：</strong> 网盘移动工具经过注册和可见性处理后，模型才能在适用请求中使用。每次调用还需匹配服务身份与当前权限。</p>
+<p><code>ToolRouter</code>（结构体：工具分发对象，保存当前可用说明，并把调用交给对应实现） 区分注册的执行器与模型可见的规格。工具可能直接公开、延迟发现、只给 Code Mode、只给模型端，或隐藏。<code>exposes_tool()</code>（方法：ToolRouter 判断当前工具计划是否向模型提供某项工具） 同时检查直接规格、代码模式名称映射以及延迟工具搜索是否能触达。</p>
+<p>因此要区分三件事：</p>
+<ol>
+<li><strong>注册了什么：</strong> 系统里有哪些执行器。</li>
+<li><strong>本次暴露什么：</strong> 当前模型与配置能看到或发现哪些工具。</li>
+<li><strong>实际允许执行什么：</strong> 输入、连接、环境与权限是否匹配。</li>
+</ol>
+<p>服务连接、工具可见性和执行权限分别参与判断。命名空间、服务器身份、环境及插件来源共同确定工具身份和路由。</p>
+<p><code>McpBinding</code> 同时保存工具目录与执行句柄，使调用沿用对应的连接。在 Apps 上下文变更分支中，<code>handle_mcp_tool_call()</code>（函数：校验外部工具调用并处理相关审批） 会核对目录发布时的上下文与当前连接，确认二者匹配。</p>
+<h2 id="section-7">7. 调用的生命周期与安全边界</h2>
+<p><code>handle_mcp_tool_call()</code> 先解析 JSON 参数，再构造 <code>McpInvocation</code>（结构体：保存服务器、工具及参数的一次外部调用记录），验证准备好的调用、计算工具元数据和审批策略。配置明确阻止时，会生成跳过/失败结果；需要审批时先完成审批；批准后进入 <code>handle_approved_mcp_tool_call()</code>（函数：组织已经获准的外部工具调用）。</p>
+<p>批准后，<code>call_with_admission()</code>（方法：PreparedMcpCall 在准入检查后将调用交给服务） 在移交前检查新工具的准入条件，准备文件参数、调用 ID 和权限元数据。服务返回后，框架整理结果、事件与指标。</p>
+<table>
+<thead>
+<tr>
+<th>边界</th>
+<th>职责与处理方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>账户认证</td>
+<td>OAuth 确定访问身份，具体动作的授权由调用策略处理</td>
+</tr>
+<tr>
+<td>工具目录与策略</td>
+<td>目录描述可用能力，策略决定本次调用的许可范围</td>
+</tr>
+<tr>
+<td>调用审批</td>
+<td>可涉及会话授权、持久策略、人工或自动审查，作用域由具体策略决定</td>
+</tr>
+<tr>
+<td>本地进程隔离</td>
+<td>约束适用的本地执行路径；远端服务账户由服务端权限管理</td>
+</tr>
+<tr>
+<td>传给服务的权限元数据</td>
+<td>是接口契约中的信息；外部服务仍须实现自己的执行约束</td>
+</tr>
+<tr>
+<td>取消或超时</td>
+<td>客户端结束等待时，远端动作可能已开始或完成；写操作应核查实际状态</td>
+</tr>
+<tr>
+<td>外部返回内容</td>
+<td>作为工具数据进入后续处理，授权依据来自用户指令和系统策略</td>
+</tr>
+</tbody></table>
+<p><code>McpBinding</code> 通过 <code>list_resources</code>（方法：查询外部服务提供的可读资料）、<code>list_resource_templates</code>（方法：查询需要填写参数才能读取的资料模板） 和 <code>read_resource</code>（方法：按资源地址读取一份资料） 管理可读资料，通过工具调用接口执行动作。具体资源和工具能力由服务提供。</p>
+<h2 id="section-8">8. 精简代码：固定工具目录和保护刷新</h2>
+<h3>8.1 只准备本绑定里允许给模型用的调用</h3>
+<p>源码节选：<code>codex-mcp/src/binding.rs</code> 103 行附近。</p>
+<pre><code class="language-rust">pub fn prepare_call(&amp;self, server: &amp;McpServerKey, tool: &amp;str) -&gt; Option&lt;PreparedMcpCall&gt; {
+    self.calls                                                // 从当前快照的调用表开始
+        .get(&amp;(server.clone(), tool.to_string()))              // 精确匹配服务器身份和工具名
+        .filter(|call| crate::tool_is_model_visible(call.tool_info())) // 仅保留模型可见的调用
+        .cloned()                                             // 复制已经绑定的执行句柄
+}
+</code></pre>
+<p><code>Option</code>（枚举：表示一个值可能存在，用 Some 或 None 区分） 为 None 时，当前绑定中没有符合条件的调用，调用方据此处理工具不可用的情况。</p>
+<h3>8.2 刷新没发布成功，就把刷新需求放回去</h3>
+<p>源码节选：<code>core/src/session/mcp_refresh.rs</code> 的 <code>Drop</code>（特征接口：规定对象释放时需要执行的收尾操作） 实现。</p>
+<pre><code class="language-rust">if !self.published {                                   // 刷新任务结束了，但新目录还未正式发布
+    let mut pending = self.refresh.pending.lock()       // 取得待刷新原因集合的锁
+        .unwrap_or_else(std::sync::PoisonError::into_inner); // 在锁中毒时取回受保护数据
+    pending.append(&amp;mut self.reasons);                 // 把本次没有完成的原因放回去
+    pending.insert(McpRefreshReason::PreviousRefreshUnpublished); // 标记还需要再处理
+}
+</code></pre>
+<p>信号量使刷新发布串行进行。在途 <code>StepContext.mcp</code> 保留已捕获的绑定，新的请求按更新后的目录取得相应绑定。</p>
+<h2 id="section-9">9. 各类扩展的职责与接入位置</h2>
+<p><strong>仍以文件整理为例：</strong> MCP 提供网盘操作；Skill 描述分类与检查步骤；hook 可在执行节点进行检查；动态工具可由宿主应用处理文件移动。项目根据已有能力选择接入方式。</p>
+<table>
+<thead>
+<tr>
+<th>机制</th>
+<th>类比</th>
+<th>真实入口与边界</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>MCP</td>
+<td>外部能力接口</td>
+<td>通过协议连接、发现与调用</td>
+</tr>
+<tr>
+<td>Skill</td>
+<td>操作手册</td>
+<td><code>skills/</code>、<code>ext/skills/</code>、<code>core/src/skills.rs</code> 加载说明；执行权限由工具与环境策略管理</td>
+</tr>
+<tr>
+<td>Plugin</td>
+<td>打包好的工具与资料组合</td>
+<td><code>core-plugins/</code> 和 <code>core/src/plugins/</code> 管理发现、选择、身份与上下文注入</td>
+</tr>
+<tr>
+<td>客户端动态工具</td>
+<td>宿主应用提供的能力</td>
+<td><code>DynamicToolHandler</code>（结构体：把工具调用交给宿主客户端并等待响应的对象） 将调用交给客户端并等待响应</td>
+</tr>
+<tr>
+<td>Rust extension</td>
+<td>框架内部接口插槽</td>
+<td><code>ExtensionRegistryBuilder</code>（结构体：将各项运行扩展登记到框架中的构建对象） 注册配置、上下文、工具、预算、审批和生命周期 contributor</td>
+</tr>
+<tr>
+<td>Code Mode</td>
+<td>一段脚本安排多张调用请求</td>
+<td><code>code-mode/</code>、<code>code-mode-host/</code>、<code>code-mode-runtime/</code> 及 core 的服务协作；嵌套工具仍按工具路径调度</td>
+</tr>
+</tbody></table>
+<p><code>ExtensionRegistryBuilder</code> 保存工具、上下文和模型请求等 contributor。Core 的 <code>model_request.rs</code> 检查 contributor 预算，并接收请求元数据与响应拦截器。扩展由这些接口参与运行流程。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/ext/extension-api/src/registry.rs">扩展注册表</a></p>
+<p>动态工具根据 schema 创建规格，调用时等待客户端返回结果。Code Mode 分别管理会话 provider、通信协议和执行运行时；可用能力由当前工具计划、运行环境与权限决定。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/tools/handlers/dynamic.rs">core/src/tools/handlers/dynamic.rs</a></p>
+<h3>多代理是另一条协调支线</h3>
+<p><code>AgentControl</code> 定义 <code>spawn</code>（接口方法：在 AgentControl 语境中创建子代理）、<code>send</code>（接口方法：在 AgentControl 语境中提交消息）、<code>watch_mailbox</code>（接口方法：在 AgentControl 语境中订阅新信件通知） 和 <code>interrupt</code>（接口方法：在 AgentControl 语境中请求中断目标代理的当前工作） 等 Rust 接口，供本地或宿主实现代理协调。<code>send</code> 返回成功表示消息已被接收；模型何时读取并处理，由后续调度决定。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/agent/api.rs#L40">AgentControl</a></p>
+<p>子代理拥有各自的上下文与执行进度。工作目录共享、权限继承和数量限制由具体实现及配置确定。</p>
+<h2 id="section-10">10. 对接自己的工具时应该沿哪条线检查</h2>
+<p><strong>本章交付给后续工作的材料：</strong> 网盘清单、文件身份、移动结果或错误。主循环根据实际反馈继续，资料管理保存这些操作的依据与结果。</p>
+<p><strong>Hooks 是执行流程中的检查点</strong>，在会话开始、工具执行前后、权限询问、压缩和任务收尾等节点触发。框架负责在对应节点调用它们。</p>
+<figure class="diagram"><div class="mermaid">flowchart LR
+  A[&quot;准备执行：ToolRegistry〔结构体〕&quot;] --&gt; B[&quot;执行前检查：run_pre_tool_use_hooks〔函数〕&quot;]
+  B --&gt; C[&quot;处理继续或停止：PreToolUseOutcome〔结构体〕&quot;]
+  C --&gt; D[&quot;执行工具：ToolExecutor〔特征接口〕&quot;]
+  D --&gt; E[&quot;执行后处理：run_post_tool_use_hooks〔函数〕&quot;]
+  E --&gt; F[&quot;记录附加信息：record_additional_contexts〔函数〕&quot;]
+</div><p class="diagram-tools"><a href="assets/diagrams/reference-03-mcp-and-extensions-2.svg" target="_blank">放大此图 ↗</a></p></figure>
+<p><code>hook_runtime.rs</code> 提供会话启动、权限请求、任务收尾和压缩前后等入口。每类 hook 使用自己的结果类型，框架按对应规则处理继续、停止、上下文补充和权限决定。 <a href="https://github.com/openai/codex/blob/3dbc6f86570ec10aaf1df2b1011912d47274622b/codex-rs/core/src/hook_runtime.rs">Hook 编排</a></p>
+<p>教学伪代码：</p>
+<pre><code class="language-rust">let decision = run_pre_hook().await; // 框架在执行前收集检查结果
+if decision.stops_execution {       // 结果要求停止时
+    return rejected_result();       // 返回拒绝结果并结束当前执行路径
+}
+let result = execute_tool().await;   // 检查通过后才进行实际动作
+run_post_hook(result).await;        // 再把实际结果交给执行后流程
+</code></pre>
+<p>这只是最小骨架，原实现还包含上下文、事件、异步结果、执行环境与错误处理。</p>
+<p>按本例检查网盘操作：确认已连接服务与工具目录，核对文件编号、目标位置和许可范围，再读回移动后的清单。发生同名冲突时，将真实错误交回后续流程。</p>
+<p><strong>想一想：</strong> 新的 MCP 函数需要由服务提供并进入工具目录；Skill 文本负责说明使用方法。目录刷新时，稳定绑定和元数据检查帮助旧调用继续对应正确的服务器。</p>
+<p>测试阅读入口包括 <code>binding_tests.rs</code>、<code>runtime_shared_connection_tests.rs</code>、<code>tool_list_changes.rs</code> 和 <code>mcp_refresh_tests.rs</code>。本章采用静态源码核对；外部 MCP 服务的集成运行需另行验证。</p>
+<h2 id="section-11">本章交接：带着这份结果继续读</h2>
+<p>网盘服务返回了实际文件位置和操作状态。下一章介绍这些信息如何与初始清单、用户确认和待完成操作一起保存，供任务继续使用。</p>
+<p>下一篇：<a href="04-context-and-memory.html">04 · 上下文与记忆：保持任务连贯</a>。</p>
+</article></main><script src="assets/mermaid.min.js"></script><script>mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',themeVariables:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:'17px',primaryColor:'#e7f4ef',primaryTextColor:'#163b36',primaryBorderColor:'#38917a',lineColor:'#5c716c',secondaryColor:'#edf1fa',tertiaryColor:'#fff4dd'},flowchart:{htmlLabels:false,useMaxWidth:true},sequence:{useMaxWidth:true,wrap:true}});window.diagramReady=mermaid.run({querySelector:'.mermaid'}).then(()=>document.body.dataset.diagrams='ready').catch(e=>{document.body.dataset.diagrams='error';console.error(e)});</script><script src="assets/glossary-data.js"></script><script src="assets/term-help.js"></script></body></html>
